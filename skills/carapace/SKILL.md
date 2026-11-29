@@ -32,12 +32,12 @@ Task from the user: $ARGUMENTS
    - Never read, print, hash, or inspect `.env*`, `.npmrc`, or secret values. When preparing a worktree that needs ignored local env files, copy them with `cp` without reading or printing their contents.
    - Kill any dev server, watcher, or background process you started the moment its check returns.
 4. **Worker and advisor availability**:
-   - Subagents must exist: `carapace-advisor` (read-only state researcher, fan-out feasibility analyzer, and prompt generator) and the five execution workers `carapace-fable`, `carapace-heavy`, `carapace-careful`, `carapace-medium`, `carapace-light` (namespaced as `carapace:carapace-*` in Claude Code; plain `carapace-*` IDs in OpenCode, Codex, and Cursor).
+   - Subagents must exist: `carapace-advisor` (read-only state researcher, fan-out feasibility analyzer, and prompt generator) and the five execution workers `carapace-fable`, `carapace-heavy`, `carapace-careful`, `carapace-medium`, `carapace-light` (namespaced as `carapace:carapace-*` in Claude Code; plain `carapace-*` IDs in OpenCode, Codex, Cursor, and agy). An `--inline` request deliberately uses none of them; see **Inline execution**.
 5. **Model inheritance (`D-MODEL-INHERIT`) and config-driven `effort`**:
    - Every `carapace:*` advisor/worker runs on **exactly the orchestrator session's live model** (`default` / `auto` / whatever the maintainer selected). Claude Code agent defs keep `model: inherit`.
-   - **Never pass a model override** on a `carapace:*` spawn. In Claude Code, call `Agent` and omit its `model` parameter entirely — never pass `sonnet`, `opus`, `haiku`, `fable`, `inherit`, or any other override, because those pins break inheritance and `inherit` is not even a valid Agent `model` enum value. In OpenCode, call the `subagent` tool (agent ID, `description`, full `prompt`) with no model field: OpenCode subagents inherit the parent session model. In Codex and Cursor, use the harness's native delegation with no model override.
-   - **Config-driven `effort` (Claude Code only) & worker conventions (all harnesses)**: In Claude Code, pass `effort` from `status.mjs --json` (`agents.tiers.<tier>.effort`) on every `carapace:*` `Agent` spawn across all six tiers (`advisor`, `light`, `medium`, `careful`, `heavy`, `fable`) — never guess `effort` ad-hoc. Across all harnesses (Claude Code, Codex, Cursor, OpenCode), inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) into delegated worker briefs; `effort` applies only in Claude Code, while Codex, Cursor, and OpenCode ignore `effort` and still receive `packageManager` and `extraRules`. See `references/agents.md`.
-   - Only the orchestrator spawns `carapace:*` agents. Workers cannot re-delegate: Claude Code workers' `tools:` allowlists exclude `Agent`; OpenCode workers carry a `subagent: deny` permission; Codex and Cursor rely on this prompt rule.
+   - **Never pass a model override** on a `carapace:*` spawn. In Claude Code, call `Agent` and omit its `model` parameter entirely — never pass `sonnet`, `opus`, `haiku`, `fable`, `inherit`, or any other override, because those pins break inheritance and `inherit` is not even a valid Agent `model` enum value. In OpenCode, call the `subagent` tool (agent ID, `description`, full `prompt`) with no model field: OpenCode subagents inherit the parent session model. In Codex, Cursor, and agy, use the harness's native delegation with no model override; agy's installed `carapace-*` agents are declared as subagents (`subagent: true`, `mainAgent: false`) and inherit the session model when no override is passed.
+   - **Config-driven `effort` (Claude Code only) & worker conventions (all harnesses)**: In Claude Code, pass `effort` from `status.mjs --json` (`agents.tiers.<tier>.effort`) on every `carapace:*` `Agent` spawn across all six tiers (`advisor`, `light`, `medium`, `careful`, `heavy`, `fable`) — never guess `effort` ad-hoc. Across all harnesses (Claude Code, Codex, Cursor, OpenCode, agy), inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) into delegated worker briefs; `effort` applies only in Claude Code, while Codex, Cursor, and OpenCode ignore `effort` and still receive `packageManager` and `extraRules`. agy follows the same rule. See `references/agents.md`.
+   - Only the orchestrator spawns `carapace:*` agents. Workers cannot re-delegate: Claude Code workers' `tools:` allowlists exclude `Agent`; OpenCode workers carry a `subagent: deny` permission; Codex, Cursor, and agy rely on this prompt rule (agy workers are installed with `subagent: true` and `mainAgent: false` and must not spawn further subagents).
 
 ## Live view (progress tools, harness checklists, & `status.mjs`)
 
@@ -50,10 +50,10 @@ The progress bar (`mcp__carapace__progress`), harness checklists, and `status.mj
   - Switch `phase` to `"review"` while verifying proofs, ownership, and diffs; increment `done` each time a step/member is accepted and closed.
   - Call with `finished: true` and `nextPrompt` (the recommended next `/carapace ...` command from `status.mjs --json`, such as `/carapace run <NEXT-ID>`, `/carapace decide <app>`, `/carapace reconcile shared findings`, or `/carapace setup` — never `/carapace Execute ...`) when the requested run closes, so the prompt composer's Tab-suggestion and the Agents panel's `Next →` button stay current.
   - **Broken-present (fail closed)**: If `mcp__carapace__progress` or `mcp__carapace__step` returns an error containing `no tool.call hook answered` (tool still listed in the catalog, but the hooks-worker did not answer), treat both tools as broken for the rest of the session: stop calling them, do **not** retry or spam, and fall back to the harness checklist (`TodoWrite` in Cursor, `update_plan` in Codex) plus the `status.mjs` footer. Listed ≠ working.
-- **In Codex, Cursor, and OpenCode (where Claude Code's runtime SDK tools `mcp__carapace__progress` / `mcp__carapace__step` and Agents panel are absent)**:
-  - Use the harness's native live checklist (`TodoWrite` in Cursor, `update_plan` in Codex) to keep the active task or batch steps visible above the composer as work progresses. OpenCode has no equivalent checklist here, so the `status.mjs` footer below is its only progress view.
+- **In Codex, Cursor, OpenCode, and agy (where Claude Code's runtime SDK tools `mcp__carapace__progress` / `mcp__carapace__step` and Agents panel are absent)**:
+  - Use the harness's native live checklist (`TodoWrite` in Cursor, `update_plan` in Codex) to keep the active task or batch steps visible above the composer as work progresses. OpenCode and agy have no equivalent checklist here, so the `status.mjs` footer below is their only progress view.
   - Never call `mcp__carapace__progress` or `mcp__carapace__step` in these harnesses. They are not "broken-present": they simply do not exist. Do not retry them or wait for them.
-  - Run `node <carapace-skill-path>/assets/status.mjs --root <repo>` to answer a status or next-step request. Print its two-line output (`Carapace: [████░░] Done/Total (%) · NOW: <ID>` and `Next → /carapace ...`) **only when the user asked what comes next or asked for the current status**. On ordinary execution turns, report the current `NOW` in prose and emit no footer. Never repeat the footer turn after turn while the same step stays open. This rule applies in Codex, Cursor, and OpenCode.
+  - Run `node <carapace-skill-path>/assets/status.mjs --root <repo>` to answer a status or next-step request. Print its two-line output (`Carapace: [████░░] Done/Total (%) · NOW: <ID>` and `Next → /carapace ...`) **only when the user asked what comes next or asked for the current status**. On ordinary execution turns, report the current `NOW` in prose and emit no footer. Never repeat the footer turn after turn while the same step stays open. This rule applies in Codex, Cursor, OpenCode, and agy.
 
 ---
 
@@ -62,7 +62,7 @@ The progress bar (`mcp__carapace__progress`), harness checklists, and `status.mj
 Users never need to memorize subcommands or `ui`/`non-ui` taxonomy flags. Always start by running the deterministic state & preflight inspector:
 
 ```bash
-node <carapace-skill-path>/assets/status.mjs --root <repo> --json [--prompt "<$ARGUMENTS>"] [--no-yolo]
+node <carapace-skill-path>/assets/status.mjs --root <repo> --json [--prompt "<$ARGUMENTS>"] [--no-yolo] [--inline]
 ```
 
 ### Form 1: Bare `/carapace` — Interactive Control Menu & Advisor
@@ -77,28 +77,48 @@ When `$ARGUMENTS` is empty (or asks what to do next / asks for a prompt or fan-o
 ### Form 2: `/carapace <prompt>` — Preflight Conflict Check -> Execute
 When `$ARGUMENTS` contains any instruction (either natural language like `/carapace audit the checkout screens`, `/carapace fix the login timeout`, or a known action like `/carapace run <ID>`, `/carapace decide <app>`, `/carapace setup`):
 1. If `$ARGUMENTS` contains `--no-yolo`, pass that flag through to `status.mjs` and omit it from the text given to `--prompt`. `gate.yolo` in the result tells you which mode applies: true by default, false only for `--no-yolo`.
-2. Check `preflight` in the output of `node <carapace-skill-path>/assets/status.mjs --root <repo> --json --prompt "<$ARGUMENTS>" [--no-yolo]`.
-3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
+2. If the user's request contains `--inline`, **propagate it into this invocation** — as its own argv flag or inside `--prompt`. This matters in agy, where the skill task is the user's message injected verbatim rather than an expanded argument variable: carry the flag from the task text into the `status.mjs` call instead of assuming the bracketed hint alone sets `gate.inline`. `status.mjs` sets `gate.inline: true` and ignores the flag when evaluating `preflight`. The flag is an execution-mode instruction, **not** part of the task text you act on. `gate.inline` is false on every request without it.
+3. Check `preflight` in the output of `node <carapace-skill-path>/assets/status.mjs --root <repo> --json --prompt "<$ARGUMENTS>" [--no-yolo] [--inline]`.
+4. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
    - State the exact conflict from `preflight.conflicts` (e.g. an interrupted step with closure artifacts already on disk, active batch worktrees that must be merged first, unreconciled multi-app audits before per-app verdicts, undecided audit findings before applying fixes, a shared prerequisite step blocking immediate parallel fan-out, or an existing `NOW` task in the register).
    - Present the numbered resolution options from `preflight.conflicts[0].options` with **`1. ... (Recommended)`** first, and wait for the user's choice.
-4. **If `preflight.hasConflict` is `false`**:
-   - Route directly to the matching workflow below (`Mode 1: Setup`, `Mode 2A: Audit / Reconcile`, `Mode 2B: Decide Verdicts`, or `Mode 3: Run / Execute`) and execute it.
-5. **Requirements brief (every run)**: Before any run, read `requirements` from the same JSON and always show a short brief: task ID, each `REQ-…` id with its statement, the source path and lock date, and the non-goals. If `status` is not `LOCKED`, say so plainly in the brief and include `preflight.warnings[n].message` — a missing authority is a warning in yolo mode, not a blocking conflict. Then:
+5. **If `preflight.hasConflict` is `false`**:
+   - Route directly to the matching workflow below (`Mode 1: Setup`, `Mode 2A: Audit / Reconcile`, `Mode 2B: Decide Verdicts`, or `Mode 3: Run / Execute`) and execute it. When `gate.inline === true`, apply the **Inline execution** rules below instead of the delegation rules.
+6. **Requirements brief (every run)**: Before any run, read `requirements` from the same JSON and always show a short brief: task ID, each `REQ-…` id with its statement, the source path and lock date, and the non-goals. If `status` is not `LOCKED`, say so plainly in the brief and include `preflight.warnings[n].message` — a missing authority is a warning in yolo mode, not a blocking conflict. Then:
    - `gate.yolo === true` (default): proceed with the run immediately after showing the brief. Do not ask a question or wait for a reply.
    - `gate.yolo === false` (`--no-yolo`): a missing authority becomes the `requirements-not-locked` conflict; stop and wait for the maintainer's review. If they propose changes, route to the requirements-locking workflow in `references/requirements.md`; proceed only after they approve the brief.
 
 ---
 
+### Inline execution (`--inline`)
+
+Append `--inline` to any command that would normally delegate work, for example `/carapace run TICKET-NAME --inline`, `/carapace run A B --inline`, `/carapace audit app1, app2 --inline`, or `/carapace advise --inline`. `status.mjs --json` reports `gate.inline: true` only when the flag was supplied; everything else stays unchanged.
+
+**Invariant:** `--inline` changes **who executes**, not what counts as done. Every preflight conflict, requirements brief, closure proof, checker, verification gate, audit record, and the no-commit-without-authorization rule stays in force. Strip the flag from the task text you act on.
+
+When `gate.inline === true`:
+
+- Spawn **no** `carapace-*` agent at all — neither `carapace-advisor` nor any worker tier; no `Agent`, `subagent`, native harness delegation, or `run_workflow` fan-out. Apply the tier's rules and brief yourself inside the orchestrator context: exact task ID, files/scope, design authority, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), falsification/proofs, and verification commands.
+- `run <ID>`: do the edits yourself and write `<completionProofs.directory>/<ID>.json` yourself. Never instruct a worker to do the work and then report it as yours.
+- `run <ID1> <ID2> …` or an active `Batch:` row: ignore the fan-out verdict; run members **sequentially on the current branch** in the orchestrator context. No worktrees, no `fanout.mjs owns` ownership dance, no per-member branches. Close each member with its own proof and advance `NOW` once, in the same pass.
+- `audit <app1>, <app2>`: audit apps **serially in one context**, with no per-app workers. Build/serve/capture one app at a time and kill each server before starting the next, so there is no CDP contention to isolate. Records, reports, and `check-records.mjs` verification are unchanged.
+- `advise` / `prompt` / fan-out analysis: write the copy-ready orchestration prompt yourself instead of spawning `carapace-advisor`. The Fan-Out Feasibility Verdict is still reported in the menu, but under `--inline` it is informational only.
+- `effort` and delegated worker briefs are irrelevant; `agents.packageManager` and `agents.extraRules` still govern your own work. Live progress calls stay as-is — they are a view for the user, not evidence of delegation.
+- Report `no subagents spawned (inline)` in the close summary instead of listing tiers that ran.
+
+Without the flag, delegation remains the default in every harness.
 
 ### Delegation mechanics in every harness
 
-- In Claude Code, spawn workers in the **foreground** so review and close happen in the same turn. OpenCode subagents always run in the background: spawn with the `subagent` tool (`agent` ID, `description` = task title, complete `prompt`), keep working, and review the result when the child reports idle. Codex and Cursor follow their harness's delegation behavior.
-- Claude Code `Agent` in the **foreground** (`run_in_background` omitted or `false`, `description` = the task's `title`, `effort` = `agents.tiers.<tier>.effort` from `status.mjs --json`, no `model` parameter); OpenCode uses the `subagent` tool. Never pass a model override in any harness, and inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) into every worker brief across all harnesses (`effort` applies only in Claude Code; Codex, Cursor, and OpenCode ignore `effort`).
+These rules apply on the default delegated path only; `gate.inline === true` overrides them with **Inline execution** above (no spawn at all).
+
+- In Claude Code, spawn workers in the **foreground** so review and close happen in the same turn. OpenCode subagents always run in the background: spawn with the `subagent` tool (`agent` ID, `description` = task title, complete `prompt`), keep working, and review the result when the child reports idle. Codex, Cursor, and agy follow their harness's delegation behavior; in agy use native subagent delegation (or a `run_workflow` script for a fan-out batch) and omit any model override.
+- Claude Code `Agent` in the **foreground** (`run_in_background` omitted or `false`, `description` = the task's `title`, `effort` = `agents.tiers.<tier>.effort` from `status.mjs --json`, no `model` parameter); OpenCode uses the `subagent` tool. Never pass a model override in any harness, and inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) into every worker brief across all harnesses (`effort` applies only in Claude Code; Codex, Cursor, OpenCode, and agy ignore `effort`).
 
 ## Mode workflows and capability scope
 
-The root playbook, its invariants, entry dispatch, and harness rules always apply. Read the matching reference before starting a workflow:
+The root playbook, its invariants, entry dispatch, and harness rules always apply, including the `gate.inline` exception. Read the matching reference before starting a workflow:
 
 - `setup` (including state-driven migration and its apply phase) -> `references/setup.md`
 - `audit` (including reconcile and report steps inside the audit lifecycle) -> `references/audit.md`
@@ -111,6 +131,6 @@ The root playbook, its invariants, entry dispatch, and harness rules always appl
 ## 5. Close & Next Step Suggestion
 
 Report concisely to the user:
-1. Which register tasks/batches closed and their proof paths, what verification and checker commands ran and their observed output, the current `NOW` pointer (`<TASK-ID>`, `IDLE`, or `NONE`), and which `carapace-*` tiers ran.
+1. Which register tasks/batches closed and their proof paths, what verification and checker commands ran and their observed output, the current `NOW` pointer (`<TASK-ID>`, `IDLE`, or `NONE`), and which `carapace-*` tiers ran (or `no subagents spawned (inline)` when `gate.inline === true`).
 2. **Fan-Out Status (always include when ordered tasks remain)**: State in one line whether the immediate next step(s) in the canonical register must run **sequentially** (naming the shared file overlap, e.g. shared shell/layout/router files, and naming which upcoming step ID opens the next parallel fan-out window) or are **fan-out ready now** (naming the disjoint step IDs that can be batched in parallel worktrees). Use `fanoutAnalysis.mode`: `parallel-ready` means `NOW` is itself in the parallel slice; `hybrid` means a shared `NOW` runs on main first; `after-now` means `NOW` is **not** in the parallel slice — say that `prerequisiteId` must close first and that `parallelIds` are ready only afterwards. Never recommend the parallel command as the immediate next step in `after-now` or `hybrid`.
-3. **Next Step**: End with the deterministic `Next → /carapace ...` recommendation from `status.mjs` matching the updated repository state (`/carapace run <NOW-ID>`, `/carapace decide <app>`, `/carapace reconcile shared findings`, `/carapace setup`, or `/carapace` — never `/carapace Execute ...`). In Claude Code, pass it as `nextPrompt` on the **closing** `mcp__carapace__progress` call and omit `nextPrompt` from every other progress call (an omitted value is cleared). In Codex, Cursor, and OpenCode, include the two-line `status.mjs` footer only in a status/next-step answer; do not print it on routine execution turns.
+3. **Next Step**: End with the deterministic `Next → /carapace ...` recommendation from `status.mjs` matching the updated repository state (`/carapace run <NOW-ID>`, `/carapace decide <app>`, `/carapace reconcile shared findings`, `/carapace setup`, or `/carapace` — never `/carapace Execute ...`). In Claude Code, pass it as `nextPrompt` on the **closing** `mcp__carapace__progress` call and omit `nextPrompt` from every other progress call (an omitted value is cleared). In Codex, Cursor, OpenCode, and agy, include the two-line `status.mjs` footer only in a status/next-step answer; do not print it on routine execution turns.

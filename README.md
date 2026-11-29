@@ -1,13 +1,15 @@
 # carapace
 
-A single self-contained plugin for Claude Code, with opt-in functional support for Codex, Cursor, and OpenCode. It bundles `carapace` orchestration, `execution-plan-integrity`, `app-slop-audit`, and six `carapace-*` subagents. The live `AbovePrompt` progress bar, Agents side panel, and automatic next-step prompt suggestions are Claude Code features only; they are not ported to the other harnesses.
+A single self-contained plugin for Claude Code, with opt-in functional support for Codex, Cursor, OpenCode, and Antigravity CLI (`agy`). It bundles `carapace` orchestration, `execution-plan-integrity`, `app-slop-audit`, and six `carapace-*` subagents. The live `AbovePrompt` progress bar, Agents side panel, and automatic next-step prompt suggestions are Claude Code features only; they are not ported to the other harnesses.
 
 - **GitHub repository**: `https://github.com/raoufsenou/carapace` (renamed from `raoufsenou/cc-mods`)
 - **Local checkout**: `/Users/raouf/Desktop/dz-projects/carapace` (renamed from `/Users/raouf/Desktop/dz-projects/cc-mods`)
 
 ## Install for Claude Code, Codex, Cursor, and OpenCode
 
-From a local checkout, the default command installs only into Claude Code (`~/.claude`). Codex, Cursor, and OpenCode are not touched unless named with `--target`:
+Antigravity CLI (`agy`) is supported through the same installer.
+
+From a local checkout, the default command installs only into Claude Code (`~/.claude`). Codex, Cursor, OpenCode, and agy are not touched unless named with `--target`:
 
 ```bash
 node scripts/install.mjs
@@ -17,11 +19,17 @@ node scripts/install.mjs --replace
 node scripts/install.mjs --target codex,cursor
 # Or install only OpenCode:
 node scripts/install.mjs --target opencode
+# Or install only Antigravity CLI:
+node scripts/install.mjs --target agy
 # Or install into all four:
 node scripts/install.mjs --target all
 ```
 
+With `agy` included, `--target all` installs into all five harnesses.
+
 OpenCode receives drop-in directories under its config home — `~/.config/opencode/skills`, `agents`, and `commands` (or `$XDG_CONFIG_HOME/opencode/...`) — and the installer never edits `opencode.json(c)`. The generated `commands/carapace.md` provides the `/carapace` slash command, and the agents are transformed to OpenCode V2 frontmatter at install time so they inherit the orchestrator's live model and cannot re-delegate.
+
+Antigravity CLI receives skills, agents, and `commands/carapace.md` under `$AGY_HOME` (default `~/.gemini/antigravity-cli`). Because agy injects skill bodies verbatim and does not resolve `$ARGUMENTS`, the installer resolves every `<carapace-skill-path>` reference to the real installed skill directory at install time, rewrites `$ARGUMENTS` to the invoking user request, and emits a command body without that placeholder. Agents are transformed to agy subagents (`subagent: true`, `mainAgent: false`, native tool grants), and Claude-only progress tools are dropped.
 
 Or install only the Claude Code plugin directly via `claude`:
 
@@ -51,6 +59,7 @@ Users never need to memorize subcommands or `ui`/`non-ui` taxonomy flags. There 
 
 3. **Options, not commands**: `verify`, `plan`, `preempt`, `reconcile shared findings`, and `apply accepted findings for <target>` are numbered options emitted by status or preflight; `report` is a step inside the audit lifecycle. None are actions to memorize. Older tokens (`next`, `prompt`, `advise`, `init`, `migrate`, `verdicts`) are still understood as natural input, but the playbook documents one name per action.
 4. **Requirements brief and yolo**: every run first shows a short brief read from the ticket's locked design authority (REQ ids and statements, source and lock date, non-goals). Yolo is the default: preflight runs, the brief is shown, and the run proceeds without waiting — even when the brief says no authority is locked. Pass `--no-yolo` to make preflight and the brief stop for your review or amendments; a missing authority then becomes a blocking `requirements-not-locked` decision. Yolo never waives approval for changing requirements or product priority. Requirements are locked only when you explicitly ask, via `/carapace lock in the requirements for <ID>`.
+5. **Inline execution (no subagents)**: append `--inline` to any delegatable command — `/carapace run TICKET-NAME --inline`, `/carapace run A B --inline`, `/carapace audit app1, app2 --inline`, or `/carapace advise --inline` — and the orchestrator does the work itself in the current context: no `carapace-advisor`, no worker spawn, no worktrees. Batches run sequentially on the current branch and multi-app audits run serially; the fan-out verdict is still reported but is informational only. `status.mjs --json` exposes `gate.inline: true` for these requests. The flag changes **only who executes**: preflight, requirements briefs, closure proofs, checkers, verification gates, audit records, and the no-commit-without-authorization rule are unchanged. Without the flag, delegation remains the default.
 
 ## Capability profiles
 

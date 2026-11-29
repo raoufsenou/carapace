@@ -99,3 +99,37 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce config-driven effort, D-
   assert.doesNotMatch(run, /model\/effort override/i, 'run.md must not ban config-driven effort')
   assert.doesNotMatch(skill, /Always use `pnpm`/i, 'SKILL.md must not hardcode Always use `pnpm`')
 })
+
+test('playbooks, installer docs, and status plumbing all define --inline as a no-spawn mode (REQ-INLINE-3)', () => {
+  const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  const audit = readFileSync(join(here, 'references/audit.md'), 'utf8')
+  const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
+  const configSource = readFileSync(join(here, 'assets/config.mjs'), 'utf8')
+  const coreSource = readFileSync(join(here, 'assets/core.mjs'), 'utf8')
+  const promptSource = readFileSync(join(here, 'assets/prompt.mjs'), 'utf8')
+  const statusSource = readFileSync(join(here, 'assets/status.mjs'), 'utf8')
+
+  assert.ok(configSource.includes("if (flag === '--inline')"), 'config.mjs must parse --inline')
+  assert.ok(configSource.includes('[--inline]'), 'status.mjs usage must advertise --inline')
+  assert.ok(coreSource.includes('gate = { yolo, inline:'), 'core.mjs must expose gate.inline')
+  assert.ok(promptSource.includes('export function hasInlineFlag'), 'prompt.mjs must detect inline in prompt text')
+  assert.ok(statusSource.includes('inline: plan.inline ?? false'), 'status.mjs must pass the parsed flag through')
+
+  for (const [label, doc] of [
+    ['SKILL.md', skill],
+    ['references/agents.md', agents],
+    ['references/run.md', run],
+    ['references/audit.md', audit],
+    ['README.md', readme],
+  ]) {
+    assert.ok(doc.includes('--inline'), `${label} must document --inline`)
+    assert.match(doc, /gate\.inline|no subagents/i, `${label} must explain how inline mode is selected`)
+  }
+  assert.ok(skill.includes('`carapace-*` agent'), 'SKILL.md must say inline spawns no carapace agent')
+  assert.match(skill, /Inline execution \(`--inline`\)/)
+  assert.match(run, /Inline variant/)
+  assert.match(audit, /Inline variant/)
+  assert.match(agents, /Inline mode bypasses this contract/)
+  assert.match(readme, /Inline execution \(no subagents\)/)
+})

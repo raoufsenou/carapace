@@ -61,10 +61,12 @@ Allowed `effort` values are strictly `low`, `medium`, `high`, `xhigh`, and `max`
 
 1. **Preserve `D-MODEL-INHERIT` in every harness**: Always omit `model` on every `carapace:*` spawn (`carapace-advisor` and all five worker tiers). Never pass `sonnet`, `opus`, `haiku`, `fable`, `inherit`, or any other `model` override.
 2. **Pass config-driven `effort` in Claude Code only**: Before spawning any of the six tiers (`advisor`, `light`, `medium`, `careful`, `heavy`, `fable`) via Claude Code's `Agent` tool, read `agents.tiers.<tier>.effort` from `status.mjs --json` and pass that exact value as `effort`. Never guess or improvise `effort` ad-hoc.
-3. **Cross-harness scope**: `effort` applies **only in Claude Code**. Codex, Cursor, and OpenCode ignore `effort` (do not pass an effort override there), while still receiving `agents.packageManager` and `agents.extraRules` in delegated worker briefs.
+3. **Cross-harness scope**: `effort` applies **only in Claude Code**. Codex, Cursor, and OpenCode ignore `effort` (do not pass an effort override there), while still receiving `agents.packageManager` and `agents.extraRules` in delegated worker briefs. agy follows the same rule: it ignores `effort` and still receives those brief fields.
 4. **Inject repo conventions into every worker brief (all harnesses)**:
    - When `agents.packageManager` is non-null, state it in the worker brief so the worker uses that package manager exclusively. When `agents.packageManager` is `null`, follow the repository's existing lockfile or instructions rather than assuming a hardcoded package manager.
    - When `agents.extraRules` is non-empty, include every rule verbatim in the worker brief.
+
+5. **Inline mode bypasses this contract entirely**: when `status.mjs --json` reports `gate.inline: true` (`/carapace run <ID> --inline`, `/carapace audit <apps> --inline`, `/carapace advise --inline`, and other delegatable commands), spawn no `carapace-advisor` or `carapace-*` worker in any harness. The orchestrator applies the chosen tier's brief and rules itself, so `effort`, model inheritance on a spawn, and delegated brief fields are irrelevant; `agents.packageManager` and `agents.extraRules` still govern the orchestrator's own work. Proofs, checkers, verification gates, and the no-commit-without-authorization rule do not change.
 
 ## What stays static in `agents/carapace-*.md`
 
