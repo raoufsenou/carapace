@@ -23,9 +23,11 @@ import { fileURLToPath } from 'node:url'
 
 const CHECKOUT = fileURLToPath(new URL('..', import.meta.url))
 const SKILL_PARTS = ['SKILL.md', 'agents', 'assets', 'references']
-const TARGET_NAMES = ['claude', 'codex', 'cursor', 'opencode']
+const TARGET_NAMES = ['claude', 'codex', 'cursor', 'opencode', 'agy']
 const DEFAULT_TARGET_NAMES = ['claude']
-const USAGE = 'Usage: node scripts/install.mjs [--replace] [--target all|claude|codex|cursor|opencode]'
+// AGY (Antigravity CLI) target handling constants
+const AGY_HOME_ENV = 'AGY_HOME';
+const AGY_DEFAULT_HOME = join(homedir(), '.gemini', 'antigravity-cli');
 
 export function commandPlan(args) {
   let replace = false
@@ -575,6 +577,23 @@ export function install({
         replace,
       }))
       results.push(installOpenCodeCommand({ home: opencodeHome, replace, changed: commandChanged }))
+    } else if (target === 'agy') {
+      const agyHome = process.env[AGY_HOME_ENV] || AGY_DEFAULT_HOME
+      // Install skills and agents into AGY home
+      results.push(installSkillAndAgentHarness({
+        target: 'agy',
+        home: agyHome,
+        skills,
+        agents,
+        replace,
+      }))
+      // Write the Carapace command for AGY (reuse OPENCODE_COMMAND)
+      const agyCommandPath = join(agyHome, 'commands', 'carapace.md')
+      if (replace || !existsSync(agyCommandPath)) {
+        mkdirSync(dirname(agyCommandPath), { recursive: true })
+        writeFileSync(agyCommandPath, OPENCODE_COMMAND)
+      }
+      results.push({ target: 'agy', home: agyHome, action: 'command_written', items: [{ kind: 'command', name: 'carapace', destination: agyCommandPath, action: replace ? 'replaced' : 'installed', changes: [] }] })
     } else {
       throw new Error(`Unknown target: ${target}`)
     }
