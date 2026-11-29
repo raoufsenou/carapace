@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "taskId": "INLINE-EXECUTION",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-11-29",
+  "requirements": [
+    {
+      "id": "REQ-INLINE-1",
+      "statement": "--inline is a deterministic, machine-visible execution-mode flag",
+      "source": {
+        "path": "docs/inline-execution-design.md",
+        "anchor": "REQ-INLINE-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "if (flag === '--inline') {"
+        },
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "if (inline) plan.inline = true"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "const gate = { yolo, inline: inline || hasInlineFlag(prompt) }"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "export function hasInlineFlag(text) {"
+        },
+        {
+          "path": "skills/carapace/assets/status.mjs",
+          "symbol": "inline: plan.inline ?? false"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "kind": "inspection",
+          "evidence": "Running node skills/carapace/assets/status.mjs --root . --json with --inline as an argv flag and embedded in --prompt sets gate.inline to true; omitting it leaves the field false.",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INLINE-2",
+      "statement": "--inline changes only who executes and never weakens preflight or proofs",
+      "source": {
+        "path": "docs/inline-execution-design.md",
+        "anchor": "REQ-INLINE-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": ".replace(/(?<=^|\\s)(?:--(?:no-)?yolo|--inline)(?=\\s|$)/gi, ' ')"
+        },
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "const inlineStatus = runStatusJson(noYoloRoot, args)"
+        },
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": ".preflight, lockedBaseline.preflight)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INLINE-3",
+      "statement": "The playbooks define inline behavior for every delegatable path",
+      "source": {
+        "path": "docs/inline-execution-design.md",
+        "anchor": "REQ-INLINE-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "### Inline execution (`--inline`)"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "Spawn **no** `carapace-*` agent at all"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "**Inline exception**: when `gate.inline === true`, skip this entire section."
+        },
+        {
+          "path": "skills/carapace/references/audit.md",
+          "symbol": "**Inline variant (`/carapace audit <app1>, <app2> --inline`, `gate.inline === true`)**"
+        },
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "**Inline mode bypasses this contract entirely**"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "test('playbooks, installer docs, and status plumbing all define --inline as a no-spawn mode (REQ-INLINE-3)'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "REQ-INLINE-4",
+      "statement": "Full repository verification stays green",
+      "source": {
+        "path": "docs/inline-execution-design.md",
+        "anchor": "REQ-INLINE-4"
+      },
+      "evidence": [
+        {
+          "path": "docs/inline-execution-design.md",
+          "symbol": "### REQ-INLINE-4 — Full repository verification stays green"
+        },
+        {
+          "path": "docs/execution-plan.md",
+          "symbol": "| 15 | `INLINE-EXECUTION` | `IMPLEMENTATION` | `DONE` |"
+        },
+        {
+          "path": "scripts/verify.mjs",
+          "symbol": "export const JS_TEST_SUITES = Object.freeze(["
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "kind": "static",
+          "command": "node skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs --root .",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "kind": "static",
+          "command": "node skills/execution-plan-integrity/scripts/validate.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        },
+        {
+          "kind": "static",
+          "command": "node scripts/check-live-tools-guard.mjs",
+          "result": "passed",
+          "checkedAt": "2026-11-29"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/carapace/assets/config.mjs",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/audit.md",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references.test.mjs",
+    "README.md",
+    "docs/inline-execution-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/INLINE-EXECUTION.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "node skills/carapace/assets/status.mjs --root <repo> --json --prompt \"run TICKET-NAME --inline\"",
+      "implementation": "skills/carapace/assets/core.mjs#gate = { yolo, inline:",
+      "consumer": "skills/carapace/assets/status.test.mjs#hasInlineFlag detects only a standalone --inline token"
+    },
+    {
+      "entryPoint": "/carapace run TICKET-NAME --inline",
+      "implementation": "skills/carapace/SKILL.md#Inline execution (`--inline`)",
+      "consumer": "skills/carapace/references.test.mjs#playbooks, installer docs, and status plumbing all define --inline as a no-spawn mode (REQ-INLINE-3)"
+    },
+    {
+      "entryPoint": "node scripts/verify.mjs",
+      "implementation": "scripts/verify.mjs#JS_TEST_SUITES = Object.freeze([",
+      "consumer": "skills/carapace/references/run.md#Inline variant (`gate.inline === true`)"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "A token that merely begins with --inline is never treated as the execution-mode flag.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs asserts hasInlineFlag is false for `--inline-mode` and `--inline=true`, and that commandPlan keeps the flag inside --prompt text without setting plan.inline.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Inline mode cannot weaken preflight conflict evaluation.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs asserts deep equality of preflight objects for `run NY-1 --inline` versus `run NY-1`, and for bare `NY-1 --inline` versus `NY-1`.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Deleting the inline playbook contract fails a repository test instead of silently reverting to delegation.",
+      "kind": "test",
+      "evidence": "skills/carapace/references.test.mjs asserts that SKILL.md, run.md, audit.md, agents.md, and README.md each document --inline and the no-spawn rule; removing that text fails the test.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No harness-specific installer transform was added: the flag is playbook text plus status.mjs plumbing, so the existing agy and OpenCode installs pick it up automatically.",
+    "No live harness install/replace was run against maintainer home directories in this task."
+  ],
+  "closedRow": "| 15 | `INLINE-EXECUTION` | `IMPLEMENTATION` | `DONE` | Added `--inline` as a deterministic no-spawn execution mode: status plumbing exposes `gate.inline`, and the playbooks run steps, batches, audits, and advisor prompts inline while preserving every proof and gate. | Completed 2026-11-29; `docs/execution-proofs/INLINE-EXECUTION.json`. |",
+  "notes": [
+    "The flag is parsed both as a standalone status.mjs argv item and inside the --prompt text the skill builds from `$ARGUMENTS`, because harnesses inject the slash-command arguments verbatim.",
+    "Preflight strips --inline only from its clean-command token stream; the original prompt text is preserved for bypass options and requirements targeting."
+  ]
+}
