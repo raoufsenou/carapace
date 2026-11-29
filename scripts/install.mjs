@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
-// Installs the carapace plugin into Claude Code (~/.claude) by default, with Codex, Cursor, and OpenCode opt-in.
+// Installs the carapace plugin into Claude Code (~/.claude) by default, with Codex, Cursor, OpenCode, and agy opt-in.
 // OpenCode receives drop-in skills and agents under its config home; no opencode.json is written.
+// Antigravity CLI (agy) receives harness-transformed skills, agents, and command so no harness-specific
+// placeholder or unsupported tool grant survives into its config home.
 // Existing installs that differ from this checkout are refused unless --replace is passed.
 // Tests: node --test scripts/install.test.mjs
 
@@ -25,9 +27,15 @@ const CHECKOUT = fileURLToPath(new URL('..', import.meta.url))
 const SKILL_PARTS = ['SKILL.md', 'agents', 'assets', 'references']
 const TARGET_NAMES = ['claude', 'codex', 'cursor', 'opencode', 'agy']
 const DEFAULT_TARGET_NAMES = ['claude']
+const USAGE = 'Usage: node scripts/install.mjs [--replace] [--target all|claude|codex|cursor|opencode|agy]'
 // AGY (Antigravity CLI) target handling constants
-const AGY_HOME_ENV = 'AGY_HOME';
-const AGY_DEFAULT_HOME = join(homedir(), '.gemini', 'antigravity-cli');
+const AGY_HOME_ENV = 'AGY_HOME'
+const AGY_DEFAULT_HOME = join(homedir(), '.gemini', 'antigravity-cli')
+// agy injects SKILL.md verbatim: it resolves neither harness placeholders nor $ARGUMENTS.
+const AGY_SKILL_PATH_TOKEN = '<carapace-skill-path>'
+const AGY_ARGUMENTS_TOKEN = '$ARGUMENTS'
+const AGY_TASK_LINE = 'Task from the user: $ARGUMENTS'
+const AGY_TASK_LINE_REPLACEMENT = "Task from the user: the message that invoked this skill (the user's request, including any action and ID)."
 
 export function commandPlan(args) {
   let replace = false
@@ -267,11 +275,179 @@ export function toOpenCodeAgents(agents) {
   return drafts.map(({ agent, content }) => finalizeOpenCodeAgent(agent, content))
 }
 
+// agy resolves neither `<carapace-skill-path>` nor `$ARGUMENTS` when it injects content, so both
+// are resolved at install time against the real skill directory instead of being left as literals.
+function resolveAgyPaths(text, resolvedDir) {
+  const withPath = text.replaceAll(AGY_SKILL_PATH_TOKEN, resolvedDir)
+  // Sibling-skill references use `<carapace-skill-path>/../<other-skill>`; collapse those to
+  // real absolute paths so agy never has to interpret a placeholder-derived `..`.
+  let resolved = withPath
+  let base = resolvedDir
+  while (resolved.includes(`${base}/../`)) {
+    const parent = dirname(base)
+    if (parent === base) break
+    resolved = resolved.replaceAll(`${base}/../`, `${parent}/`)
+    base = parent
+  }
+  return resolved
+}
+
+export function toAgySkills(skills, skillDir) {
+  const resolvedDir = resolve(skillDir)
+  return skills.map((skill) => {
+    const rootSkillFile = skill.name === 'carapace' ? skill.files.get('SKILL.md') : undefined
+    if (rootSkillFile) {
+      const text = rootSkillFile.toString('utf8')
+      if (!text.includes(AGY_SKILL_PATH_TOKEN)) {
+        throw new Error(`${skill.root}/SKILL.md no longer contains ${AGY_SKILL_PATH_TOKEN}: the agy transform needs updating`)
+      }
+      if (!text.includes(AGY_TASK_LINE)) {
+        throw new Error(`${skill.root}/SKILL.md no longer contains ${AGY_TASK_LINE}: the agy transform needs updating`)
+      }
+    }
+    const files = new Map([...skill.files].map(([path, content]) => {
+      const text = content.toString('utf8')
+      if (!text.includes(AGY_SKILL_PATH_TOKEN) && !text.includes(AGY_ARGUMENTS_TOKEN)) return [path, content]
+      if (!Buffer.from(text, 'utf8').equals(content)) {
+        throw new Error(`${path} is binary and contains an agy placeholder: refusing to rewrite it`)
+      }
+      const resolved = resolveAgyPaths(text, resolvedDir)
+        .replaceAll(AGY_TASK_LINE, AGY_TASK_LINE_REPLACEMENT)
+        .replaceAll(AGY_ARGUMENTS_TOKEN, "the user's request")
+      return [path, Buffer.from(resolved, 'utf8')]
+    }))
+    return { ...skill, files }
+  })
+}
+
+// Claude tool grants have no meaning in agy. Map them to agy's native tool names (the same mapping
+// Antigravity's own migrate-agent-settings skill uses); `mcp__carapace__step` has no equivalent and
+// is dropped together with the progress-reporting lines below.
+const AGY_TOOL_GRANTS = new Map([
+  ['Read', ['read_file']],
+  ['Glob', ['read_file']],
+  ['Grep', ['read_file']],
+  ['Edit', ['edit_file']],
+  ['MultiEdit', ['edit_file']],
+  ['Write', ['write_file']],
+  ['Bash', ['run_command', 'manage_task']],
+  ['WebFetch', ['search_web']],
+  ['WebSearch', ['search_web']],
+])
+const AGY_DROPPED_TOOL_GRANTS = new Set(['mcp__carapace__step'])
+// Backticked tool names in agent prose must be translated as well as frontmatter grants.
+const AGY_BODY_TOOLS = new Map([
+  ['MultiEdit', 'edit_file'],
+  ['Bash', 'run_command'],
+  ['Read', 'read_file'],
+  ['Glob', 'read_file'],
+  ['Grep', 'read_file'],
+  ['Edit', 'edit_file'],
+  ['Write', 'write_file'],
+])
+
+// Each entry must match at least once across the agent set, mirroring OPENCODE_BODY_REPLACEMENTS:
+// a changed upstream phrase fails the install loudly instead of shipping an agy agent that still
+// talks about `model: inherit` or Claude-only subagent mechanics.
+export const AGY_BODY_REPLACEMENTS = [
+  ["You run on the orchestrator's live model via frontmatter `model: inherit`.", "You inherit the orchestrator's live model because Antigravity subagents inherit the parent session model."],
+  ['via `model: inherit`.', 'because Antigravity subagents inherit the parent session model.'],
+  ['Your tool allowlist excludes `Agent`, so re-delegation is impossible.', 'Antigravity subagents cannot re-delegate; do the work yourself and return blockers to the orchestrator.'],
+  [
+    'tell the orchestrator to spawn `carapace:*` agents **without** an Agent `model` parameter (omit it entirely) so workers inherit the orchestrator session model.',
+    'tell the orchestrator to delegate to `carapace:*` subagents without a model override so workers inherit the orchestrator session model.',
+  ],
+]
+
+function toAgyTools(line) {
+  const grants = line.slice(line.indexOf(':') + 1).split(',').map((part) => part.trim()).filter(Boolean)
+  const tools = []
+  for (const grant of grants) {
+    if (AGY_DROPPED_TOOL_GRANTS.has(grant)) continue
+    const mapped = AGY_TOOL_GRANTS.get(grant)
+    if (!mapped) throw new Error(`Unmapped agy tool grant: ${grant}`)
+    for (const tool of mapped) if (!tools.includes(tool)) tools.push(tool)
+  }
+  if (tools.length === 0) throw new Error(`No agy tools left after mapping: ${line}`)
+  return `tools: [${tools.join(', ')}]`
+}
+
+function transformAgyAgentContent(agent, matched, resolvedDir) {
+  const text = agent.content.toString('utf8')
+  const parts = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
+  if (!parts) throw new Error(`${agent.path} has no Markdown frontmatter block`)
+  const frontmatter = parts[1].split('\n')
+  for (const line of frontmatter) {
+    if (!/^(name|model|description|tools|color|effort):/.test(line)) {
+      throw new Error(`${agent.path} has unsupported agy frontmatter line: ${line}`)
+    }
+  }
+  const kept = frontmatter.filter((line) => /^(name|description):/.test(line))
+  if (kept.length !== 2) throw new Error(`${agent.path} must declare name and description for agy`)
+  const toolsLine = frontmatter.find((line) => line.startsWith('tools:'))
+  if (!toolsLine) throw new Error(`${agent.path} must declare tools: for agy`)
+
+  let body = parts[2]
+  if (body.includes(AGY_SKILL_PATH_TOKEN)) {
+    if (!resolvedDir) throw new Error(`${agent.path} has ${AGY_SKILL_PATH_TOKEN} but no agy skill directory was supplied`)
+    body = resolveAgyPaths(body, resolvedDir)
+  }
+  body = body.replaceAll(AGY_ARGUMENTS_TOKEN, "the user's request")
+  for (const [from, to] of AGY_BODY_REPLACEMENTS) {
+    if (body.includes(from)) {
+      matched?.add(from)
+      body = body.replaceAll(from, to)
+    }
+  }
+  for (const [from, to] of AGY_BODY_TOOLS) body = body.replaceAll(`\`${from}\``, `\`${to}\``)
+  // Glob and Grep both map to read_file; avoid a duplicated "read_file or read_file" in prose.
+  body = body.replaceAll('`read_file` or `read_file`', '`read_file`')
+  const transformedBody = body
+    .split('\n')
+    .filter((line) => !(line.startsWith('- **Progress reporting**:') && line.includes('mcp__carapace__step')))
+    .join('\n')
+  return `---\n${[...kept, 'subagent: true', 'mainAgent: false', toAgyTools(toolsLine)].join('\n')}\n---\n${transformedBody}`
+}
+
+function finalizeAgyAgent(agent, content) {
+  const frontmatter = content.split('---\n')[1]
+  if (/^(model|effort|color):/m.test(frontmatter) || /^tools:\s*Read\b/m.test(frontmatter) || !/^subagent: true$/m.test(frontmatter) || !/^mainAgent: false$/m.test(frontmatter)) {
+    throw new Error(`${agent.path} agy transform left Claude-only fields or omitted subagent flags`)
+  }
+  if (content.includes(AGY_SKILL_PATH_TOKEN) || content.includes(AGY_ARGUMENTS_TOKEN) || content.includes('mcp__carapace__step') || content.includes('model: inherit')) {
+    throw new Error(`${agent.path} agy transform left a harness placeholder or Claude-only reference`)
+  }
+  for (const from of AGY_BODY_TOOLS.keys()) {
+    if (content.includes(`\`${from}\``)) throw new Error(`${agent.path} agy transform left a Claude tool name: ${from}`)
+  }
+  return { ...agent, content: Buffer.from(content, 'utf8') }
+}
+
+export function toAgyAgents(agents, skillDir) {
+  const resolvedDir = skillDir ? resolve(skillDir) : undefined
+  const matched = new Set()
+  const drafts = agents.map((agent) => ({ agent, content: transformAgyAgentContent(agent, matched, resolvedDir) }))
+  const unmatched = AGY_BODY_REPLACEMENTS.map(([from]) => from).filter((from) => !matched.has(from))
+  if (unmatched.length > 0) {
+    throw new Error(`unmatched AGY_BODY_REPLACEMENTS entries (${unmatched.length}):\n${listed(unmatched)}`)
+  }
+  return drafts.map(({ agent, content }) => finalizeAgyAgent(agent, content))
+}
+
 const OPENCODE_COMMAND = `---
 description: Carapace orchestration - execution plans, audits, and worker batches
 ---
 
 Load the \`@carapace\` skill and follow it for this request: $ARGUMENTS
+`
+
+// agy has no $ARGUMENTS substitution: the invoking user message stays in the conversation and the
+// skill body points at it, so the command only needs to bind the skill to that request.
+const AGY_COMMAND = `---
+description: Carapace orchestration - execution plans, audits, and worker batches
+---
+
+Load the \`@carapace\` skill and apply it to the user's request that invoked this command, including any action and ID. Use that request as the skill task.
 `
 
 const openCodeCommandPath = (home) => join(home, 'commands', 'carapace.md')
@@ -309,6 +485,43 @@ function installOpenCodeCommand({ home, replace, changed }) {
     changes: changed ? ['carapace.md (changed)'] : [],
   }
   return { target: 'opencode', home, action, items: [item] }
+}
+
+const agyCommandPath = (home) => join(home, 'commands', 'carapace.md')
+
+function checkAgyCommand(home, replace) {
+  const destination = agyCommandPath(home)
+  const present = lstatSync(destination, { throwIfNoEntry: false })
+  if (!present) return false
+  if (!present.isFile()) {
+    throw new Error(`${destination} is not a file: move it away to install the carapace command there`)
+  }
+  const changed = !readFileSync(destination).equals(Buffer.from(AGY_COMMAND))
+  if (changed && !replace) {
+    throw new Error(`${destination} differs from this checkout:\n- carapace.md (changed)\nRerun with --replace to replace it.`)
+  }
+  return changed
+}
+
+function installAgyCommand({ home, replace, changed }) {
+  const destination = agyCommandPath(home)
+  if (!changed && existsSync(destination)) {
+    const item = { kind: 'command', name: 'carapace', destination, action: 'current', changes: [] }
+    return { target: 'agy', home, action: 'current', items: [item] }
+  }
+  mkdirSync(dirname(destination), { recursive: true })
+  const temp = join(dirname(destination), `.carapace-install-${process.pid}-${Date.now()}.tmp`)
+  writeFileSync(temp, AGY_COMMAND)
+  renameSync(temp, destination)
+  const action = changed ? 'replaced' : 'installed'
+  const item = {
+    kind: 'command',
+    name: 'carapace',
+    destination,
+    action,
+    changes: changed ? ['carapace.md (changed)'] : [],
+  }
+  return { target: 'agy', home, action, items: [item] }
 }
 
 function installSkillAndAgentHarness({ target, home, skills, agents, replace }) {
@@ -544,6 +757,7 @@ export function install({
   codexHome = process.env.CODEX_HOME || join(homedir(), '.codex'),
   cursorHome = process.env.CURSOR_HOME || join(homedir(), '.cursor'),
   opencodeHome = defaultOpenCodeHome(),
+  agyHome = process.env[AGY_HOME_ENV] || AGY_DEFAULT_HOME,
   replace = false,
   targets = DEFAULT_TARGET_NAMES,
 } = {}) {
@@ -578,22 +792,15 @@ export function install({
       }))
       results.push(installOpenCodeCommand({ home: opencodeHome, replace, changed: commandChanged }))
     } else if (target === 'agy') {
-      const agyHome = process.env[AGY_HOME_ENV] || AGY_DEFAULT_HOME
-      // Install skills and agents into AGY home
+      const commandChanged = checkAgyCommand(agyHome, replace)
       results.push(installSkillAndAgentHarness({
         target: 'agy',
         home: agyHome,
-        skills,
-        agents,
+        skills: toAgySkills(skills, join(agyHome, 'skills', 'carapace')),
+        agents: toAgyAgents(agents, join(agyHome, 'skills', 'carapace')),
         replace,
       }))
-      // Write the Carapace command for AGY (reuse OPENCODE_COMMAND)
-      const agyCommandPath = join(agyHome, 'commands', 'carapace.md')
-      if (replace || !existsSync(agyCommandPath)) {
-        mkdirSync(dirname(agyCommandPath), { recursive: true })
-        writeFileSync(agyCommandPath, OPENCODE_COMMAND)
-      }
-      results.push({ target: 'agy', home: agyHome, action: 'command_written', items: [{ kind: 'command', name: 'carapace', destination: agyCommandPath, action: replace ? 'replaced' : 'installed', changes: [] }] })
+      results.push(installAgyCommand({ home: agyHome, replace, changed: commandChanged }))
     } else {
       throw new Error(`Unknown target: ${target}`)
     }

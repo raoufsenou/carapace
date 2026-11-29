@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { OPENCODE_BODY_REPLACEMENTS, commandPlan, install, toOpenCodeAgents } from './install.mjs'
+import { AGY_BODY_REPLACEMENTS, OPENCODE_BODY_REPLACEMENTS, commandPlan, install, toAgyAgents, toOpenCodeAgents } from './install.mjs'
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'install.mjs')
 const temporaryRoots = []
@@ -48,7 +48,7 @@ function demo() {
   const checkout = join(root, 'checkout')
   write(checkout, '.claude-plugin/plugin.json', JSON.stringify({ name: 'carapace', version: '2.0.0' }))
   write(checkout, '.claude-plugin/marketplace.json', JSON.stringify({ name: 'carapace', plugins: [{ name: 'carapace', source: './' }] }))
-  write(checkout, 'skills/carapace/SKILL.md', '---\nname: carapace\ndescription: Orchestrates flow.\n---\n\n# Carapace\n')
+  write(checkout, 'skills/carapace/SKILL.md', '---\nname: carapace\ndescription: Orchestrates flow.\n---\n\n# Carapace\n\nTask from the user: $ARGUMENTS\n\nRun `node <carapace-skill-path>/assets/status.mjs --prompt "<$ARGUMENTS>"`.\n')
   write(checkout, 'skills/carapace/agents/openai.yaml', 'interface:\n  display_name: "Carapace"\n')
   write(checkout, 'skills/carapace/assets/status.mjs', 'export {}\n')
   write(checkout, 'skills/carapace/assets/.DS_Store', 'system\n')
@@ -60,6 +60,7 @@ function demo() {
     codexHome: join(root, 'codex'),
     cursorHome: join(root, 'cursor'),
     opencodeHome: join(root, 'opencode'),
+    agyHome: join(root, 'agy'),
   }
 }
 
@@ -68,7 +69,8 @@ test('commandPlan parses --replace and --target and rejects unknown flags', () =
   assert.deepEqual(commandPlan(['--replace']), { replace: true, targets: ['claude'] })
   assert.deepEqual(commandPlan(['--target', 'codex,cursor']), { replace: false, targets: ['codex', 'cursor'] })
   assert.deepEqual(commandPlan(['--target', 'claude', '--replace']), { replace: true, targets: ['claude'] })
-  assert.deepEqual(commandPlan(['--target', 'all']), { replace: false, targets: ['claude', 'codex', 'cursor', 'opencode'] })
+  assert.deepEqual(commandPlan(['--target', 'all']), { replace: false, targets: ['claude', 'codex', 'cursor', 'opencode', 'agy'] })
+  assert.deepEqual(commandPlan(['--target', 'agy']), { replace: false, targets: ['agy'] })
   assert.throws(() => commandPlan(['--force']), /Usage: node scripts\/install\.mjs/)
   assert.throws(() => commandPlan(['--target', 'vscode']), /Usage: node scripts\/install\.mjs/)
   assert.throws(() => commandPlan(['--replace', '--replace']), /Usage: node scripts\/install\.mjs/)
@@ -135,16 +137,18 @@ test('CLI defaults to Claude Code and installs other harnesses only when targete
     CODEX_HOME: join(root, 'codex'),
     CURSOR_HOME: join(root, 'cursor'),
     OPENCODE_CONFIG_HOME: join(root, 'opencode'),
+    AGY_HOME: join(root, 'agy'),
   }
   const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env })
 
   const first = run()
   assert.equal(first.status, 0, first.stderr)
   assert.match(first.stdout, /\[claude\] Installed carapace@carapace/)
-  assert.doesNotMatch(first.stdout, /\[(?:codex|cursor|opencode)\]/)
+  assert.doesNotMatch(first.stdout, /\[(?:codex|cursor|opencode|agy)\]/)
   assert.equal(existsSync(env.CODEX_HOME), false)
   assert.equal(existsSync(env.CURSOR_HOME), false)
   assert.equal(existsSync(env.OPENCODE_CONFIG_HOME), false)
+  assert.equal(existsSync(env.AGY_HOME), false)
 
   const optedIn = run('--target', 'codex,cursor')
   assert.equal(optedIn.status, 0, optedIn.stderr)
@@ -178,6 +182,7 @@ test('CLI defaults to Claude Code and installs other harnesses only when targete
   assert.match(second.stdout, /\[codex\] carapace .* already matches this checkout/)
   assert.match(second.stdout, /\[cursor\] carapace .* already matches this checkout/)
   assert.match(second.stdout, /\[opencode\] Installed carapace /)
+  assert.match(second.stdout, /\[agy\] Installed carapace /)
 
   assert.equal(run('--bad-flag').status, 2)
 })
@@ -389,4 +394,174 @@ test('real checkout agents keep D-MODEL-INHERIT frontmatter, remove hardcoded pn
     assert.match(transformed, /effect: deny/)
     assert.doesNotMatch(transformed, /mcp__carapace__step|model: inherit|Always use `pnpm`/i)
   }
+})
+
+test('agy is opt-in and the default install leaves its home untouched', () => {
+  const { checkout, claudeHome, codexHome, cursorHome, opencodeHome, agyHome } = demo()
+  const results = install({ checkout, claudeHome, codexHome, cursorHome, opencodeHome, agyHome })
+  assert.deepEqual(results.map((result) => [result.target, result.action]), [['claude', 'installed']])
+  assert.equal(existsSync(agyHome), false)
+})
+
+test('agy installs skills with resolved paths, native agents, and an argument-free command', () => {
+  const { checkout, agyHome } = demo()
+  const results = install({ checkout, agyHome, targets: ['agy'] })
+  assert.deepEqual(results.map((result) => [result.target, result.action]), [
+    ['agy', 'installed'],
+    ['agy', 'installed'],
+  ])
+  assert.deepEqual(filesIn(join(agyHome, 'skills')), [
+    'carapace/SKILL.md',
+    'carapace/agents/openai.yaml',
+    'carapace/assets/status.mjs',
+  ])
+  assert.deepEqual(readdirSync(join(agyHome, 'agents')).sort(), ['carapace-advisor.md', 'carapace-heavy.md'])
+
+  const skill = readFileSync(join(agyHome, 'skills', 'carapace', 'SKILL.md'), 'utf8')
+  assert.doesNotMatch(skill, /<carapace-skill-path>|\$ARGUMENTS/)
+  assert.ok(skill.includes(join(agyHome, 'skills', 'carapace', 'assets', 'status.mjs')))
+  assert.match(skill, /Task from the user: the message that invoked this skill/)
+
+  const command = readFileSync(join(agyHome, 'commands', 'carapace.md'), 'utf8')
+  assert.match(command, /@carapace/)
+  assert.doesNotMatch(command, /\$ARGUMENTS/)
+  assert.match(command, /invoked this command/)
+})
+
+test('agy agents carry subagent frontmatter and native tool grants', () => {
+  const { checkout, agyHome } = demo()
+  install({ checkout, agyHome, targets: ['agy'] })
+  const frontmatter = (text) => /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? ''
+
+  const advisor = readFileSync(join(agyHome, 'agents', 'carapace-advisor.md'), 'utf8')
+  assert.match(frontmatter(advisor), /^name: carapace-advisor$/m)
+  assert.match(frontmatter(advisor), /^description: Advisor\.$/m)
+  assert.match(frontmatter(advisor), /^subagent: true$/m)
+  assert.match(frontmatter(advisor), /^mainAgent: false$/m)
+  assert.match(frontmatter(advisor), /^tools: \[read_file, run_command, manage_task\]$/m)
+  assert.match(advisor, /because Antigravity subagents inherit the parent session model/)
+  assert.match(advisor, /without a model override/)
+
+  const worker = readFileSync(join(agyHome, 'agents', 'carapace-heavy.md'), 'utf8')
+  assert.match(frontmatter(worker), /^name: carapace-heavy$/m)
+  assert.match(frontmatter(worker), /^subagent: true$/m)
+  assert.match(frontmatter(worker), /^mainAgent: false$/m)
+  assert.match(frontmatter(worker), /^tools: \[read_file\]$/m)
+  assert.match(worker, /Antigravity subagents cannot re-delegate/)
+  for (const text of [advisor, worker]) {
+    assert.doesNotMatch(text, /^model:|^tools: Read,|^effort:|^color:/m)
+    assert.doesNotMatch(text, /model: inherit|mcp__carapace__step|\*\*Progress reporting\*\*/)
+  }
+})
+
+test('agy agent transform fails loudly when an AGY_BODY_REPLACEMENTS entry matches zero agents', () => {
+  assert.equal(AGY_BODY_REPLACEMENTS.length, 4)
+  const assertUnmatchedError = (fn, expectedPhrases) => {
+    assert.throws(fn, (error) => {
+      assert.ok(error instanceof Error)
+      assert.match(error.message, /unmatched AGY_BODY_REPLACEMENTS/)
+      for (const phrase of expectedPhrases) {
+        assert.ok(error.message.includes(phrase), `expected error to include unmatched phrase: ${phrase}`)
+      }
+      return true
+    })
+  }
+  for (const [from] of AGY_BODY_REPLACEMENTS) {
+    const mutatedAdvisor = DEMO_ADVISOR_AGENT.replaceAll(from, 'altered upstream phrase.')
+    const mutatedHeavy = DEMO_HEAVY_AGENT.replaceAll(from, 'altered upstream phrase.')
+    const agents = [
+      { name: 'carapace-advisor', file: 'carapace-advisor.md', path: 'agents/carapace-advisor.md', content: Buffer.from(mutatedAdvisor, 'utf8') },
+      { name: 'carapace-heavy', file: 'carapace-heavy.md', path: 'agents/carapace-heavy.md', content: Buffer.from(mutatedHeavy, 'utf8') },
+    ]
+    assertUnmatchedError(() => toAgyAgents(agents, join(temporaryRoot(), 'skills', 'carapace')), [from])
+
+    const { checkout, agyHome } = demo()
+    write(checkout, 'agents/carapace-advisor.md', mutatedAdvisor)
+    write(checkout, 'agents/carapace-heavy.md', mutatedHeavy)
+    assertUnmatchedError(() => install({ checkout, agyHome, targets: ['agy'] }), [from])
+    assert.equal(existsSync(agyHome), false)
+  }
+  assertUnmatchedError(() => toAgyAgents([]), AGY_BODY_REPLACEMENTS.map(([from]) => from))
+})
+
+test('agy command, agents, and skills are replace-gated and never mutate the checkout', () => {
+  const { checkout, agyHome } = demo()
+  install({ checkout, agyHome, targets: ['agy'] })
+  const sourceSkill = readFileSync(join(checkout, 'skills', 'carapace', 'SKILL.md'))
+
+  write(agyHome, 'commands/carapace.md', 'hand edited\n')
+  assert.throws(
+    () => install({ checkout, agyHome, targets: ['agy'] }),
+    /carapace\.md \(changed\)[\s\S]*Rerun with --replace/,
+  )
+  install({ checkout, agyHome, targets: ['agy'], replace: true })
+
+  write(agyHome, 'agents/carapace-heavy.md', 'hand edited\n')
+  assert.throws(
+    () => install({ checkout, agyHome, targets: ['agy'] }),
+    /carapace-heavy\.md \(changed\)[\s\S]*Rerun with --replace/,
+  )
+  install({ checkout, agyHome, targets: ['agy'], replace: true })
+
+  write(agyHome, 'skills/carapace/SKILL.md', 'hand edited\n')
+  assert.throws(
+    () => install({ checkout, agyHome, targets: ['agy'] }),
+    /SKILL\.md \(changed\)[\s\S]*Rerun with --replace/,
+  )
+  assert.deepEqual(readFileSync(join(checkout, 'skills', 'carapace', 'SKILL.md')), sourceSkill)
+
+  install({ checkout, agyHome, targets: ['agy'], replace: true })
+  const current = install({ checkout, agyHome, targets: ['agy'] })
+  assert.deepEqual(current.map((result) => result.action), ['current', 'current'])
+})
+
+test('real checkout installs to agy with every path resolved and every agent valid', () => {
+  const checkoutRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+  const agyHome = join(temporaryRoot(), 'agy-real')
+  const results = install({ checkout: checkoutRoot, agyHome, targets: ['agy'] })
+  assert.deepEqual(results.map((result) => [result.target, result.action]), [
+    ['agy', 'installed'],
+    ['agy', 'installed'],
+  ])
+
+  for (const skill of ['carapace', 'execution-plan-integrity', 'app-slop-audit']) {
+    const skillDir = join(agyHome, 'skills', skill)
+    for (const file of filesIn(skillDir)) {
+      const content = readFileSync(join(skillDir, file), 'utf8')
+      assert.doesNotMatch(content, /<carapace-skill-path>|\$ARGUMENTS/, `${skill}/${file} must have no agy placeholders`)
+    }
+  }
+  const skillText = readFileSync(join(agyHome, 'skills', 'carapace', 'SKILL.md'), 'utf8')
+  assert.ok(skillText.includes(join(agyHome, 'skills', 'carapace', 'assets', 'status.mjs')))
+  assert.ok(skillText.includes(join(agyHome, 'skills', 'execution-plan-integrity', 'assets', 'checker')))
+  assert.equal(existsSync(join(agyHome, 'skills', 'carapace', 'assets', 'status.mjs')), true)
+  const command = readFileSync(join(agyHome, 'commands', 'carapace.md'), 'utf8')
+  assert.doesNotMatch(command, /\$ARGUMENTS/)
+
+  const expectedFiles = [
+    'carapace-advisor.md',
+    'carapace-careful.md',
+    'carapace-fable.md',
+    'carapace-heavy.md',
+    'carapace-light.md',
+    'carapace-medium.md',
+  ]
+  assert.deepEqual(readdirSync(join(agyHome, 'agents')).sort(), expectedFiles)
+  for (const file of expectedFiles) {
+    const content = readFileSync(join(agyHome, 'agents', file), 'utf8')
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(content)?.[1] ?? ''
+    assert.match(frontmatter, /^name: carapace-/m)
+    assert.match(frontmatter, /^description: /m)
+    assert.match(frontmatter, /^subagent: true$/m, `${file} must be an agy subagent`)
+    assert.match(frontmatter, /^mainAgent: false$/m, `${file} must not be a main agent`)
+    assert.match(frontmatter, /^tools: \[read_file/m, `${file} must use native agy tools`)
+    assert.doesNotMatch(frontmatter, /^(model|tools: Read|effort|color):/m)
+    assert.doesNotMatch(content, /model: inherit|mcp__carapace__step|<carapace-skill-path>|\$ARGUMENTS/)
+    assert.doesNotMatch(content, /`(Bash|Read|Write|Edit|MultiEdit|Glob|Grep)`/)
+  }
+
+  const advisor = readFileSync(join(agyHome, 'agents', 'carapace-advisor.md'), 'utf8')
+  assert.ok(advisor.includes(join(agyHome, 'skills', 'carapace', 'assets', 'status.mjs')))
+  assert.match(advisor, /Use `run_command` only for read-only inspection/)
+  assert.doesNotMatch(advisor, /`read_file` or `read_file`/)
 })
