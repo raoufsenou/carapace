@@ -15,7 +15,7 @@ import {
 import { detectAppProfile } from './app-profile.mjs'
 import { resolveAgents, resolveCapabilities } from './config.mjs'
 import { analyzeFanoutReadiness } from './fanout.mjs'
-import { evaluatePromptConflicts, optionCapability } from './prompt.mjs'
+import { evaluatePromptConflicts, hasInlineFlag, optionCapability } from './prompt.mjs'
 import { readRequirementsBrief, targetTaskId, targetTaskIds } from './requirements.mjs'
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'status.mjs')
@@ -60,8 +60,33 @@ test('commandPlan parses --root, --config, --json, --check, and --prompt and rej
     root: process.cwd(),
     configPath: '.execution-plan-integrity.json',
   })
+  assert.deepEqual(commandPlan(['--inline']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    inline: true,
+  })
+  assert.deepEqual(commandPlan(['--root', '/tmp/demo', '--inline', '--no-yolo']), {
+    root: '/tmp/demo',
+    configPath: '.execution-plan-integrity.json',
+    yolo: false,
+    inline: true,
+  })
+  assert.deepEqual(commandPlan(['--prompt', 'run NY-1 --inline']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    prompt: 'run NY-1 --inline',
+  })
   assert.throws(() => commandPlan(['--unknown', 'x']), /Usage: node status\.mjs/)
   assert.throws(() => commandPlan(['--root']), /Usage: node status\.mjs/)
+})
+
+test('hasInlineFlag detects only a standalone --inline token', () => {
+  assert.equal(hasInlineFlag('run NY-1 --inline'), true)
+  assert.equal(hasInlineFlag('--inline run NY-1'), true)
+  assert.equal(hasInlineFlag('run NY-1'), false)
+  assert.equal(hasInlineFlag('run NY-1 --inline-mode'), false)
+  assert.equal(hasInlineFlag('run NY-1 --inline=true'), false)
+  assert.equal(hasInlineFlag(null), false)
 })
 
 test('parseRegisterStatus computes progress bar, unordered rows, IDLE metadata, and nextPrompt', () => {
@@ -2527,6 +2552,23 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   assert.deepEqual(nyLocked.preflight.conflicts, [])
   assert.deepEqual(nyLocked.preflight.warnings, [])
   assert.equal(runCli(CLI, ['--root', noYoloRoot, '--check']).status, 0)
+
+  // --inline is observable in `gate` whether it arrives as an argv flag or inside --prompt text.
+  const lockedBaseline = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
+  assert.equal(lockedBaseline.gate.inline, false)
+  for (const args of [
+    ['--prompt', 'run NY-1 --inline'],
+    ['--inline', '--prompt', 'run NY-1'],
+    ['--inline', '--prompt', 'NY-1'],
+  ]) {
+    const inlineStatus = runStatusJson(noYoloRoot, args)
+    assert.equal(inlineStatus.gate.inline, true, args.join(' '))
+    assert.equal(inlineStatus.gate.yolo, true, args.join(' '))
+  }
+  assert.deepEqual(runStatusJson(noYoloRoot, ['--prompt', 'run NY-1 --inline']).preflight, lockedBaseline.preflight)
+  assert.deepEqual(runStatusJson(noYoloRoot, ['--prompt', 'NY-1 --inline']).preflight, runStatusJson(noYoloRoot, ['--prompt', 'NY-1']).preflight)
+  assert.equal(readCarapaceStatus({ root: noYoloRoot, prompt: 'run NY-1 --inline' }).gate.inline, true)
+  assert.equal(readCarapaceStatus({ root: noYoloRoot, inline: true }).gate.inline, true)
 
   const afterNowRoot = tempRepo()
   initGitRepo(afterNowRoot)

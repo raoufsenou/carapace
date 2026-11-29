@@ -11,7 +11,7 @@ const DEFAULT_CONFIG = '.execution-plan-integrity.json'
 const DEFAULT_PROOF_DIR = 'docs/execution-proofs'
 const BAR_CELLS = 16
 const USAGE =
-  'Usage: node status.mjs [--root repository] [--config repository-relative-path] [--json] [--check] [--prompt text] [--no-yolo]'
+  'Usage: node status.mjs [--root repository] [--config repository-relative-path] [--json] [--check] [--prompt text] [--no-yolo] [--inline]'
 
 function safeRelative(value) {
   if (typeof value !== 'string' || value.length === 0 || isAbsolute(value)) return null
@@ -27,6 +27,7 @@ export function commandPlan(args) {
   let check = false
   let prompt = null
   let yolo = true
+  let inline = false
 
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]
@@ -44,6 +45,10 @@ export function commandPlan(args) {
     }
     if (flag === '--yolo') {
       yolo = true
+      continue
+    }
+    if (flag === '--inline') {
+      inline = true
       continue
     }
     const value = args[index + 1]
@@ -69,6 +74,7 @@ export function commandPlan(args) {
   if (check) plan.check = true
   if (prompt !== null) plan.prompt = prompt
   if (!yolo) plan.yolo = false
+  if (inline) plan.inline = true
   return plan
 }
 export function resolveCapabilities(config, appProfile = {}, gitState = {}) {

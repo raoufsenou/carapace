@@ -354,6 +354,14 @@ function buildStageAndOptions(status) {
   }
 }
 
+// `--inline` is an execution-mode flag, not part of the request. It may arrive as its own argv
+// item or embedded in the `--prompt` text the skill builds from `$ARGUMENTS`.
+const INLINE_FLAG_RE = /(?<=^|\s)--inline(?=\s|$)/i
+
+export function hasInlineFlag(text) {
+  return typeof text === 'string' && INLINE_FLAG_RE.test(text)
+}
+
 const RESERVED_NOW_VALUES = new Set(['IDLE', 'NONE', 'SETUP'])
 const AUDIT_KEYWORDS_RE = /(?<![A-Za-z0-9_-])(?:re-?)?audit(?![A-Za-z0-9_-])/i
 const UI_AUDIT_SCOPE_RE = /(?:(?<!non-)\bui\b|\b(?:screens?|layout|visual|frontend|rendered)\b)/i
@@ -418,7 +426,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   if (!stripped) return { hasConflict: false, conflicts: [], warnings: [] }
   const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
   const cleanCommand = commandText
-    .replace(/(?<=^|\s)--(?:no-)?yolo(?=\s|$)/gi, ' ')
+    .replace(/(?<=^|\s)(?:--(?:no-)?yolo|--inline)(?=\s|$)/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
   if (!cleanCommand) return { hasConflict: false, conflicts: [], warnings: [] }

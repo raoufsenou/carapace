@@ -9,7 +9,7 @@ import { inspectAuditState } from './audit.mjs'
 import { detectAppProfile } from './app-profile.mjs'
 import { detectUncommittedCapabilityChange, readGitState } from './git.mjs'
 import { detectInterruptedSteps } from './proofs.mjs'
-import { buildStageAndOptions, evaluatePromptConflicts, optionCapability } from './prompt.mjs'
+import { buildStageAndOptions, evaluatePromptConflicts, hasInlineFlag, optionCapability } from './prompt.mjs'
 import { emptyRequirements, readRequirementsBrief, targetTaskIds } from './requirements.mjs'
 
 export function readCarapaceStatus({
@@ -18,11 +18,14 @@ export function readCarapaceStatus({
   prompt = null,
   check = false,
   yolo = true,
+  inline = false,
 } = {}) {
   const relConfig = safeRelative(configPath)
   if (!relConfig) throw new Error('Config path must be a non-empty repository-relative path.')
   const absConfig = join(root, relConfig)
-  const gate = { yolo }
+  // The flag can be passed as its own argv item (plan.inline) or inside the prompt text the skill
+  // builds from `$ARGUMENTS`. Either way the gate is deterministic and visible in `--json`.
+  const gate = { yolo, inline: inline || hasInlineFlag(prompt) }
   const detectedAppProfile = detectAppProfile(root)
   const gitState = readGitState(root)
   const appProfile = {
