@@ -9,7 +9,7 @@ Use to implement a ticket against its approved plan. `execute <ID>` **never** wr
 ### 1. Phase gate
 
 Run `status.mjs --root <repo> --json --prompt "execute <ID>"` first.
-- `execute <ID>` requires `ticketPlan.phase === "approved"` (or `phase === "executed"` when reworking open `gap` entries returned by `verify`, or a legacy `LOCKED` design authority with no `Phase:` line).
+- `execute <ID>` requires `ticketPlan.phase === "approved"` (or `phase === "executed"` when reworking open `gap` entries returned by `verify`). Legacy `Locked` design docs without a `Phase:` line are **not** pre-approved — migrate them via `/carapace migrate` and approve via `/carapace plan <ID>` first.
 - If `preflight.hasConflict` is `true` (for example `execute-phase-not-approved`), stop before editing files and present the conflict options.
 
 ### 2. Spike-first check on risky assumptions

@@ -26,5 +26,11 @@
     "extraRules": [
       "Never run live scripts/install.mjs --replace against user home directories; temp-dir tests only."
     ]
+  },
+  "workflow": {
+    "yolo": false,
+    "inline": true,
+    "maxVerifyRetries": 1,
+    "maxRethinks": 1
   }
 }

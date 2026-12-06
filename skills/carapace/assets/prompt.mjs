@@ -43,6 +43,28 @@ function buildStageAndOptions(status) {
     }
   }
 
+  if (status.lifecycleMigration?.needed) {
+    const summary = status.lifecycleMigration.reasons.join('; ')
+    return {
+      stage: 'migrate',
+      recommendedNextPrompt: '/carapace migrate',
+      options: [
+        {
+          id: 'migrate-lifecycle',
+          label: `Migrate repository to the ticket-lifecycle contract (${summary}) (Recommended)`,
+          recommended: true,
+          command: '/carapace migrate',
+        },
+        {
+          id: 'verify',
+          label: 'Run execution-plan and audit record verification checks without modifying files',
+          recommended: false,
+          command: '/carapace verify',
+        },
+      ],
+    }
+  }
+
   if (interruptedSteps.length > 0) {
     const step = interruptedSteps[0]
     return {
@@ -225,7 +247,6 @@ function buildStageAndOptions(status) {
       }
     }
     const phase = status.ticketPlan?.phase ?? null
-    const isLockedLegacy = phase === null && status.requirements?.status === 'LOCKED'
     if (phase === 'executed') {
       return {
         stage: 'run',
@@ -252,7 +273,7 @@ function buildStageAndOptions(status) {
         ],
       }
     }
-    if (phase === 'approved' || isLockedLegacy) {
+    if (phase === 'approved') {
       return {
         stage: 'run',
         recommendedNextPrompt: `/carapace execute ${now}`,
@@ -744,6 +765,32 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     })
   }
 
+  const bypassLifecycleMigration = hasBypass(
+    stripped,
+    /\bproceed\s+without\s+(?:lifecycle\s+)?(?:migrating|migration)\b/i,
+  )
+  if (status.lifecycleMigration?.needed && !isSetup && !bypassLifecycleMigration) {
+    const reasons = status.lifecycleMigration.reasons.join('; ')
+    conflicts.push({
+      kind: 'lifecycle-migration-needed',
+      message: `This repository has not been migrated to the Carapace ticket-lifecycle contract (${reasons}). Run /carapace migrate first so workflow defaults (yolo: false, inline: true) and plan phases are explicit before running tickets.`,
+      options: [
+        {
+          id: 'migrate-lifecycle',
+          label: 'Migrate repository config and active plans to the ticket-lifecycle contract (Recommended)',
+          recommended: true,
+          command: '/carapace migrate',
+        },
+        {
+          id: 'verify-only',
+          label: 'Run read-only verification checks first',
+          recommended: false,
+          command: '/carapace verify',
+        },
+      ],
+    })
+  }
+
   if (status.interruptedSteps?.length > 0) {
     const step = status.interruptedSteps[0]
     if (!taskIdMatches(cleanCommand, step.id)) {
@@ -1032,11 +1079,9 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
   if (action.kind === 'execute' && planTask && !noActiveNowTask) {
     const phase = ticketPlan?.phase ?? null
-    const legacyLocked = phase === null && status.requirements?.status === 'LOCKED'
     const canExecute =
       phase === 'approved' ||
-      (phase === 'executed' && ticketPlan?.hasOpenVerifyGaps === true) ||
-      legacyLocked
+      (phase === 'executed' && ticketPlan?.hasOpenVerifyGaps === true)
     if (!canExecute) {
       const options =
         phase === 'executed'
@@ -1078,10 +1123,9 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
   if (action.kind === 'verify' && planTask && !noActiveNowTask) {
     const phase = ticketPlan?.phase ?? null
-    const legacyLocked = phase === null && status.requirements?.status === 'LOCKED'
     if (phase !== 'executed') {
       const options =
-        phase === 'approved' || legacyLocked
+        phase === 'approved'
           ? [
               {
                 id: 'execute-first',

@@ -25,12 +25,53 @@ import {
   parseYoloFlag,
 } from './prompt.mjs'
 import {
+  detectLegacyDesignDocs,
   emptyRequirements,
   emptyTicketPlan,
   readRequirementsBrief,
   readTicketPlan,
   targetTaskIds,
 } from './requirements.mjs'
+
+function emptyLifecycleMigration() {
+  return {
+    needed: false,
+    missingWorkflow: false,
+    missingDesignRole: false,
+    legacyDesignDocs: [],
+    reasons: [],
+  }
+}
+
+function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [] }) {
+  const missingWorkflow = !(
+    config?.workflow &&
+    typeof config.workflow === 'object' &&
+    !Array.isArray(config.workflow)
+  )
+  const missingDesignRole = !Array.isArray(config?.roles?.design) || config.roles.design.length === 0
+  const legacyDesignDocs = detectLegacyDesignDocs({
+    root,
+    roles: config?.roles ?? {},
+    rows,
+    unorderedRows,
+  })
+  const reasons = []
+  if (missingWorkflow) reasons.push('missing workflow block in .execution-plan-integrity.json')
+  if (missingDesignRole) reasons.push('missing roles.design glob in .execution-plan-integrity.json')
+  if (legacyDesignDocs.length > 0) {
+    reasons.push(
+      `legacy design doc(s) without Phase: line (${legacyDesignDocs.map((d) => `${d.taskId}: ${d.path}`).join(', ')})`,
+    )
+  }
+  return {
+    needed: reasons.length > 0,
+    missingWorkflow,
+    missingDesignRole,
+    legacyDesignDocs,
+    reasons,
+  }
+}
 
 function buildGate(workflow, { yolo, inline, prompt }) {
   const flagYolo = typeof yolo === 'boolean' ? yolo : parseYoloFlag(prompt)
@@ -96,6 +137,7 @@ export function readCarapaceStatus({
       },
       agents: resolveAgents({}),
       workflow,
+      lifecycleMigration: emptyLifecycleMigration(),
       requirements: emptyRequirements(),
       ticketPlan: emptyTicketPlan(),
     }
@@ -136,6 +178,7 @@ export function readCarapaceStatus({
       capabilities,
       agents,
       workflow,
+      lifecycleMigration: emptyLifecycleMigration(),
       requirements: emptyRequirements(),
       ticketPlan: emptyTicketPlan(),
     }
@@ -161,6 +204,12 @@ export function readCarapaceStatus({
     roles: config?.roles ?? {},
     taskId: planTaskId,
   })
+  const lifecycleMigration = detectLifecycleMigration({
+    config,
+    root,
+    rows: parsed.rows,
+    unorderedRows: parsed.unorderedRows,
+  })
   const base = {
     initialized: true,
     canonical,
@@ -174,6 +223,7 @@ export function readCarapaceStatus({
     capabilities,
     agents,
     workflow,
+    lifecycleMigration,
     requirements: readRequirementsBrief({
       root,
       roles: config?.roles ?? {},

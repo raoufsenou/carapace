@@ -75,14 +75,14 @@ When `$ARGUMENTS` is empty (or asks what to do next / asks for a prompt or fan-o
 3. **Stop** and wait for the user's choice (or `Tab` + `Enter` where those suggestions exist). Never mutate files or call `mcp__carapace__progress` (Claude Code only) on a bare `/carapace` call.
 
 ### Form 2: `/carapace <prompt>` — Preflight Conflict Check -> Execute
-When `$ARGUMENTS` contains any instruction (either natural language like `/carapace audit the checkout screens`, `/carapace fix the login timeout`, or a known action like `/carapace plan <ID>`, `/carapace execute <ID>`, `/carapace verify <ID>`, `/carapace run <ID>`, `/carapace decide <app>`, `/carapace setup`):
+When `$ARGUMENTS` contains any instruction (either natural language like `/carapace audit the checkout screens`, `/carapace fix the login timeout`, or a known action like `/carapace migrate`, `/carapace setup`, `/carapace plan <ID>`, `/carapace execute <ID>`, `/carapace verify <ID>`, `/carapace run <ID>`, `/carapace decide <app>`):
 1. **Mode flags (`--yolo`, `--discuss`, `--inline`, `--delegate`)**: propagate any mode flag present in `$ARGUMENTS` into the `status.mjs` call — as its own argv flag or inside `--prompt`. This matters in agy, where the skill task is injected verbatim rather than as an expanded argument variable. `status.mjs` strips mode flags from the task text before evaluating `preflight` and resolves them as **flag > `.execution-plan-integrity.json` `workflow.*` > default**:
    - **Yolo (`gate.yolo`)**: **off (`false`) by default**. Turn on only via `--yolo` or `workflow.yolo: true`; force off over a configured `true` via `--discuss`. When both appear, the last one wins.
    - **Inline (`gate.inline`)**: **on (`true`) by default**. Turn delegation on via `--delegate` or `workflow.inline: false`; force inline over a configured `false` via `--inline`. When both appear, the last one wins.
 2. Check `action`, `ticketPlan`, `gate`, and `preflight` in the output of `node <carapace-skill-path>/assets/status.mjs --root <repo> --json --prompt "<$ARGUMENTS>" [--yolo] [--discuss] [--inline] [--delegate]`.
 3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
-   - State the exact conflict from `preflight.conflicts` (including phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
+   - State the exact conflict from `preflight.conflicts` (including `lifecycle-migration-needed`, phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
    - Present the numbered resolution options from `preflight.conflicts[0].options` with **`1. ... (Recommended)`** first, and wait for the user's choice.
 4. **If `preflight.hasConflict` is `false`**:
    - Route directly to the matching workflow below (`setup`, `audit`, `decide`, `plan <ID>`, `execute <ID>`, `verify <ID>`, bare `verify`, or `run <ID>`). When `gate.inline === true` (default), apply **Inline execution** below; when `gate.inline === false` (`--delegate` or `workflow.inline: false`), apply **Delegation mechanics**.
@@ -119,7 +119,7 @@ These rules apply only when `gate.inline === false`; `gate.inline === true` (the
 
 The root playbook, its invariants, entry dispatch, and harness rules always apply, including the `gate.inline` exception. Read the matching reference before starting a workflow:
 
-- `setup` (including state-driven migration and its apply phase) -> `references/setup.md`
+- `setup` / `migrate` (including greenfield onboarding, state-driven migration, and ticket-lifecycle contract upgrades) -> `references/setup.md`
 - `audit` (including reconcile and report steps inside the audit lifecycle) -> `references/audit.md`
 - `decide` -> `references/decide.md`
 - `plan <ID>` (ticket planning, decisions with `(Recommended)` + reason, assumptions, result criteria, and plan revisions; also handles legacy requirements locking) -> `references/plan.md`

@@ -2,7 +2,7 @@
 
 > This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
-## Mode 1: Setup — State-Driven Repository Onboarding & Upgrade (`/carapace setup`)
+## Mode 1: Setup & Migration — State-Driven Repository Onboarding & Upgrade (`/carapace setup`, `/carapace migrate`)
 
 Use when onboarding or upgrading a repository's `execution-plan-integrity` and `app-slop-audit` contracts. Inspect the repository first and branch automatically by state:
 
@@ -23,6 +23,12 @@ Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `exe
        "validation": ["docs/**/*validation*.md"],
        "design": ["docs/**/*design*.md"],
        "archive": ["docs/archive/**/*.md"]
+     },
+     "workflow": {
+       "yolo": false,
+       "inline": true,
+       "maxVerifyRetries": 1,
+       "maxRethinks": 1
      }
    }
    ```
@@ -67,4 +73,26 @@ When the maintainer has approved the State 1B audit report (or `.execution-plan-
    - Clear copied execution state from `AGENTS.md` / `CLAUDE.md` and add the canonical pointer instruction.
    - Run `node <carapace-skill-path>/../execution-plan-integrity/assets/checker/check-execution-plan.mjs --root <repo>`, close the migration task with its own proof, and re-run the checker.
 2. If prior audit reports exist without `docs/audit/` records, run `app-slop-audit` `Mode: import` (and set up the toolkit if missing), then verify with `node <carapace-skill-path>/../app-slop-audit/assets/checker/check-records.mjs --report`.
+
+### State 1D — Ticket-Lifecycle Contract Migration (`/carapace migrate` when `lifecycleMigration.needed === true`)
+When a repository already has `.execution-plan-integrity.json` and `docs/execution-plan.md` from an earlier Carapace version and `status.mjs --json` reports `lifecycleMigration.needed === true` (or raises the `lifecycle-migration-needed` preflight conflict):
+1. Inspect `lifecycleMigration` in `status.mjs --root <repo> --json` (`missingWorkflow`, `missingDesignRole`, `legacyDesignDocs`, `reasons`).
+2. **Upgrade `.execution-plan-integrity.json`** (preserving all existing keys such as `profile`, `capabilities`, `agents`, `canonical`, `completionProofs`, `requiredGlobs`, and existing `roles`):
+   - If `missingWorkflow` is `true`, add the explicit default `workflow` block:
+     ```json
+     "workflow": {
+       "yolo": false,
+       "inline": true,
+       "maxVerifyRetries": 1,
+       "maxRethinks": 1
+     }
+     ```
+     Never silently set `"yolo": true` during migration.
+   - If `missingDesignRole` is `true`, add `"design": ["docs/**/*design*.md"]` under `roles` so ticket plan documents (`docs/plans/<ID>-design.md`) are discovered.
+3. **Migrate active legacy design documents (`legacyDesignDocs`)**:
+   - For each `{ taskId, path }` in `lifecycleMigration.legacyDesignDocs` (active, non-`DONE` tickets whose design doc has no `Phase:` line), upgrade the document in place to include the ticket-lifecycle header and sections (`Phase: planned`, `Revision: 1`, `Approval: pending`, `## Decisions`, `## Assumptions`, `## Result criteria`, `## Expected files`, `## Verification plan`, `## Discoveries`) while preserving all existing `REQ-…` definitions and `## Non-goals`.
+   - **Never silently mark a migrated legacy doc `Phase: approved`** — leave it `Phase: planned` (`Approval: pending`) so the maintainer reviews and approves it via `/carapace plan <ID>` before `execute` runs in discuss mode.
+   - **Never modify design docs belonging to already-`DONE` tickets** — those remain historical records.
+4. Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and confirm `ok === true` and `lifecycleMigration.needed === false`.
+5. Commit only if explicitly authorized, then report `Next → /carapace plan <NOW-ID>` (or the updated `nextPrompt` from `status.mjs`).
 

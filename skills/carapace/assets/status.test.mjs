@@ -247,7 +247,12 @@ test('readCarapaceStatus and CLI output work for uninitialized, legacy canonical
   write(
     root,
     '.execution-plan-integrity.json',
-    JSON.stringify({ schema: 2, canonical: 'docs/execution-plan.md' }),
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+    }),
   )
   write(
     root,
@@ -283,6 +288,8 @@ test('inspects interrupted steps, canonical app-slop-audit records, zero-finding
       schema: 2,
       canonical: 'docs/execution-plan.md',
       completionProofs: { directory: 'docs/execution-proofs' },
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     }),
   )
   write(
@@ -591,6 +598,7 @@ test('capability profiles gate project-type engines and preflight requests', () 
       validation: ['docs/validation/*.md'],
       archive: ['docs/archive/**/*.md'],
     },
+    workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     ...extra,
   })
 
@@ -630,6 +638,7 @@ test('documented menu and report commands do not collide with an active NOW', ()
     completionProofs: { directory: 'docs/execution-proofs' },
     requiredGlobs: ['docs/**/*.md'],
     roles: { evidence: ['docs/**/*audit*.md'], design: ['docs/*.md'] },
+    workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
   }))
   write(root, 'docs/execution-plan.md', [
     '<!-- execution-role: canonical -->',
@@ -643,6 +652,7 @@ test('documented menu and report commands do not collide with an active NOW', ()
   ].join('\n'))
   write(root, 'docs/active-requirements.md', [
     '<!-- execution-role: design -->',
+    'Phase: approved',
     'Locked 2026-11-26 from the maintainer\'s direction during `ACTIVE-STEP`.',
     'This is the authority for `ACTIVE-STEP`.',
     '### REQ-A1 — first assertion',
@@ -665,6 +675,7 @@ test('pre-run requirements brief is extracted from the locked design authority',
     completionProofs: { directory: 'docs/execution-proofs' },
     requiredGlobs: ['docs/**/*.md'],
     roles: { evidence: ['docs/evidence/*.md'], design: ['docs/*.md'], validation: ['docs/validation/*.md'], archive: ['docs/archive/*.md'] },
+    workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
   }))
   write(root, 'docs/execution-plan.md', [
     '<!-- execution-role: canonical -->',
@@ -680,6 +691,7 @@ test('pre-run requirements brief is extracted from the locked design authority',
     '<!-- execution-role: design -->',
     '# Test requirements',
     '',
+    'Phase: approved',
     'Locked 2026-11-26 from the maintainer\'s direction during `REQ-TEST-STEP`.',
     'This is the authority for `REQ-TEST-STEP`. The register alone orders work.',
     '',
@@ -848,6 +860,7 @@ test('requirements target resolution handles natural prompts, dotted IDs, and to
     'docs/auth10.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for AUTH-10, AUTH-1-SUB, SUB-AUTH-1, AUTH-1.2, P1.2.1, P1.20.',
       '### REQ-A10 — tenth auth rule',
@@ -858,6 +871,7 @@ test('requirements target resolution handles natural prompts, dotted IDs, and to
     'docs/p12.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for P1.2. Do not apply to AUTH-1.',
       '### REQ-P12 — dotted rule',
@@ -889,6 +903,7 @@ test('requirements extraction parses heading and bullet REQs while skipping fenc
     'docs/formats.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `FMT-1`.',
       '',
@@ -956,6 +971,7 @@ test('requirements extraction discovers standards.designAuthority safely and ded
     'docs/DESIGN.md',
     [
       '# App Design Authority',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `UI-1`.',
       '- **REQ-UI-1**: Preserve header height.',
@@ -966,6 +982,7 @@ test('requirements extraction discovers standards.designAuthority safely and ded
     'docs/design-authority.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-25.',
       'This is the authority for `API-1`.',
       '### REQ-API-1 — Return structured errors',
@@ -1039,6 +1056,7 @@ test('requirements extraction aggregates multi-task prompts and Batch rows with 
       completionProofs: { directory: 'docs/execution-proofs' },
       requiredGlobs: ['docs/**/*.md'],
       roles: { design: ['docs/*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     }),
   )
   write(
@@ -1061,6 +1079,7 @@ test('requirements extraction aggregates multi-task prompts and Batch rows with 
     'docs/web-authority.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-20.',
       'This is the authority for `WEB-HOME`, `W1`, `P1.2`.',
       '### REQ-W1 — Web spacing holds',
@@ -1073,6 +1092,7 @@ test('requirements extraction aggregates multi-task prompts and Batch rows with 
     'docs/admin-authority.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `ADMIN-HOME`, `A1`.',
       '- **REQ-A1**: Admin spacing holds',
@@ -1176,6 +1196,7 @@ test('requirements extraction aggregates multi-task prompts and Batch rows with 
     'docs/batch-direct.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `BATCH-1`.',
       '### REQ-B-DIRECT — Batch level authority',
@@ -1467,6 +1488,7 @@ test('preflight guards IDLE/NONE, checks bare task-ID runs, and anchors lifecycl
       canonical: 'docs/execution-plan.md',
       completionProofs: { directory: 'docs/execution-proofs' },
       roles: { design: ['docs/*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     }),
   )
   for (const pointer of ['IDLE', 'NONE']) {
@@ -1558,6 +1580,7 @@ test('preflight guards IDLE/NONE, checks bare task-ID runs, and anchors lifecycl
     'docs/req-authority.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `REQ-TEST-STEP`.',
       '### REQ-1 — Preflight holds',
@@ -1612,6 +1635,8 @@ test('core retains pre-canonical capabilities, syncs promoted Recommended labels
       schema: 2,
       canonical: 'docs/execution-plan.md',
       capabilities: { fanoutWorktrees: false },
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     }),
   )
   write(
@@ -1648,6 +1673,8 @@ test('core retains pre-canonical capabilities, syncs promoted Recommended labels
       schema: 2,
       canonical: 'docs/execution-plan.md',
       capabilities: { uiAudit: false, nonUiAudit: true },
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
     }),
   )
   write(
@@ -2014,6 +2041,7 @@ test('stateless git diff detects uncommitted capability changes while NOW is act
           completionProofs: { directory: 'docs/execution-proofs' },
           requiredGlobs,
           roles: { design: ['docs/*.md'] },
+          workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
           ...extra,
         },
         null,
@@ -2036,6 +2064,7 @@ test('stateless git diff detects uncommitted capability changes while NOW is act
     'docs/task-authority.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-26.',
       'This is the authority for `TASK-1`.',
       '### REQ-1 — Behavior holds',
@@ -2194,6 +2223,12 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
           design: ['docs/**/*design*.md'],
           archive: ['docs/archive/**/*.md'],
         },
+        workflow: {
+          yolo: false,
+          inline: true,
+          maxVerifyRetries: 1,
+          maxRethinks: 1,
+        },
       },
       null,
       2,
@@ -2217,6 +2252,7 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
       '<!-- execution-role: design -->',
       '# Design Authority',
       '',
+      'Phase: approved',
       'Locked 2026-11-26.',
       `This is the authority for ${taskIds.map((id) => `\`${id}\``).join(', ')}.`,
       '',
@@ -2556,9 +2592,9 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   // Default is discuss (yolo: false, inline: true); --yolo opts in, --discuss and --no-yolo force off.
   const nyDefault = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
   assert.equal(nyDefault.gate.yolo, false)
-  assert.equal(nyDefault.gate.yoloSource, 'default')
+  assert.equal(nyDefault.gate.yoloSource, 'config')
   assert.equal(nyDefault.gate.inline, true)
-  assert.equal(nyDefault.gate.inlineSource, 'default')
+  assert.equal(nyDefault.gate.inlineSource, 'config')
   assert.equal(nyDefault.preflight.hasConflict, true)
   assert.equal(nyDefault.preflight.conflicts[0].kind, 'requirements-not-locked')
   assert.equal(nyDefault.preflight.conflicts[0].options[0].command, '/carapace plan NY-1')
@@ -2591,7 +2627,7 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   // Inline is default; --delegate opts into delegation; --inline forces inline; preflight stays identical.
   const lockedBaseline = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
   assert.equal(lockedBaseline.gate.inline, true)
-  assert.equal(lockedBaseline.gate.inlineSource, 'default')
+  assert.equal(lockedBaseline.gate.inlineSource, 'config')
   for (const args of [
     ['--prompt', 'run NY-1 --inline'],
     ['--inline', '--prompt', 'run NY-1'],
@@ -2693,6 +2729,12 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
       '    "validation": ["docs/**/*validation*.md"],',
       '    "design": ["docs/**/*design*.md"],',
       '    "archive": ["docs/archive/**/*.md"]',
+      '  },',
+      '  "workflow": {',
+      '    "yolo": false,',
+      '    "inline": true,',
+      '    "maxVerifyRetries": 1,',
+      '    "maxRethinks": 1',
       '  }',
       '}',
       '',
@@ -2809,6 +2851,7 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     completionProofs: { directory: 'docs/execution-proofs' },
     requiredGlobs: ['docs/**/*.md'],
     roles: { design: ['docs/*-design.md'] },
+    workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
   }
   write(
     root,
@@ -2854,6 +2897,7 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     'docs/ac-design.md',
     [
       '<!-- execution-role: design -->',
+      'Phase: approved',
       'Locked 2026-11-27.',
       'This is the authority for `AC-1`.',
       '### REQ-AC-TEST — Behavior holds',
@@ -2991,6 +3035,7 @@ test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPro
         completionProofs: { directory: 'docs/execution-proofs' },
         requiredGlobs: ['docs/**/*plan*.md'],
         roles: { design: ['docs/plans/*-design.md', 'docs/*-design.md'] },
+        workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
       },
       null,
       2,
@@ -3213,4 +3258,117 @@ test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPro
 
   const aliasMatchesDiscuss = readCarapaceStatus({ root, prompt: 'verify TL-1 --no-yolo --inline' })
   assert.deepEqual(aliasMatchesDiscuss.gate, flagOverridesConfig.gate)
+})
+
+test('lifecycle migration detects unmigrated repos, blocks pre-migration runs, and stops treating legacy Locked docs as pre-approved', () => {
+  const root = tempRepo()
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*plan*.md'],
+      roles: { design: ['docs/**/*design*.md'] },
+    }),
+  )
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '<!-- execution-register:start -->',
+      '`NOW`: `MIG-2`',
+      '',
+      '| Order | ID | Kind | State | Work and completion boundary | Source or evidence |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| 1 | `MIG-1` | `IMPLEMENTATION` | `DONE` | Completed 2026-11-01; docs/execution-proofs/MIG-1.json. | Proof |',
+      '| 2 | `MIG-2` | `IMPLEMENTATION` | `NOW` | Migrate active work. | Plan |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  // Historical DONE ticket's legacy design doc must NOT trigger migration.
+  write(
+    root,
+    'docs/mig-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Locked 2026-11-01.',
+      'This is the authority for `MIG-1`.',
+      '### REQ-M1 — Historical requirement',
+    ].join('\n'),
+  )
+  // Active NOW ticket's legacy design doc (Locked, no Phase: line) MUST trigger migration and NOT be pre-approved.
+  write(
+    root,
+    'docs/mig-2-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Locked 2026-11-15.',
+      'This is the authority for `MIG-2`.',
+      '### REQ-M2 — Active requirement',
+    ].join('\n'),
+  )
+
+  const menu = readCarapaceStatus({ root })
+  assert.equal(menu.lifecycleMigration.needed, true)
+  assert.equal(menu.lifecycleMigration.missingWorkflow, true)
+  assert.equal(menu.lifecycleMigration.missingDesignRole, false)
+  assert.deepEqual(menu.lifecycleMigration.legacyDesignDocs, [{ taskId: 'MIG-2', path: 'docs/mig-2-design.md' }])
+  assert.equal(menu.stage, 'migrate')
+  assert.equal(menu.nextPrompt, '/carapace migrate')
+  assert.equal(menu.options[0].command, '/carapace migrate')
+
+  // Running a ticket before migrating raises BOTH lifecycle-migration-needed and requirements-not-locked (status: LEGACY).
+  const runBeforeMigrate = readCarapaceStatus({ root, prompt: 'run MIG-2' })
+  assert.equal(runBeforeMigrate.requirements.status, 'LEGACY')
+  assert.equal(runBeforeMigrate.preflight.hasConflict, true)
+  assert.ok(runBeforeMigrate.preflight.conflicts.some((c) => c.kind === 'lifecycle-migration-needed'))
+  assert.ok(runBeforeMigrate.preflight.conflicts.some((c) => c.kind === 'requirements-not-locked'))
+
+  // Executing a legacy Locked doc is blocked by execute-phase-not-approved (no legacyLocked bypass).
+  const execBeforeMigrate = readCarapaceStatus({ root, prompt: 'execute MIG-2' })
+  assert.ok(execBeforeMigrate.preflight.conflicts.some((c) => c.kind === 'lifecycle-migration-needed'))
+  assert.ok(execBeforeMigrate.preflight.conflicts.some((c) => c.kind === 'execute-phase-not-approved'))
+
+  // /carapace migrate and /carapace verify are NOT blocked by lifecycle-migration-needed.
+  const migrateCmd = readCarapaceStatus({ root, prompt: 'migrate' })
+  assert.equal(migrateCmd.action.kind, 'setup')
+  assert.equal(migrateCmd.preflight.hasConflict, false)
+  const verifyCmd = readCarapaceStatus({ root, prompt: 'verify' })
+  assert.equal(verifyCmd.preflight.hasConflict, false)
+
+  // After migrating config + adding Phase: planned to active doc (leaving DONE doc untouched):
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*plan*.md'],
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+    }),
+  )
+  write(
+    root,
+    'docs/mig-2-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Phase: planned',
+      'Revision: 1',
+      'Approval: pending',
+      'This is the authority for `MIG-2`.',
+      '### REQ-M2 — Active requirement',
+    ].join('\n'),
+  )
+  const afterMigrate = readCarapaceStatus({ root, prompt: 'run MIG-2' })
+  assert.equal(afterMigrate.lifecycleMigration.needed, false)
+  assert.deepEqual(afterMigrate.lifecycleMigration.legacyDesignDocs, [])
+  assert.equal(afterMigrate.stage, 'run')
+  assert.equal(afterMigrate.nextPrompt, '/carapace plan MIG-2')
+  // Still stops at plan in discuss mode until approved!
+  assert.deepEqual(afterMigrate.preflight.conflicts.map((c) => c.kind), ['requirements-not-locked'])
 })

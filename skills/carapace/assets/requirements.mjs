@@ -490,6 +490,19 @@ function readSingleTaskBrief(taskId, docs) {
   if (found.ids.length === 0) {
     return { ...emptyRequirements(taskId, `${found.file} has no frozen REQ definitions.`), source }
   }
+  if (found.phase === null) {
+    return {
+      ...emptyRequirements(
+        taskId,
+        `${found.file} is a legacy design doc without a Phase: line; migrate or approve it via /carapace plan ${taskId} before executing.`,
+      ),
+      status: 'LEGACY',
+      source,
+      ids: found.ids,
+      nonGoals: found.nonGoals,
+      lockedAt: found.lockedAt,
+    }
+  }
   if (found.phase === 'planned') {
     return {
       ...emptyRequirements(taskId, `${found.file} is in phase 'planned' and not yet approved.`),
@@ -520,9 +533,13 @@ function readSingleTaskBrief(taskId, docs) {
 function aggregateTaskBriefs(effectiveIds, tasks, batchId = null) {
   const status = tasks.some((task) => task.status === 'AMBIGUOUS')
     ? 'AMBIGUOUS'
-    : tasks.some((task) => task.status !== 'LOCKED')
+    : tasks.some((task) => task.status === 'MISSING')
       ? 'MISSING'
-      : 'LOCKED'
+      : tasks.some((task) => task.status === 'LEGACY')
+        ? 'LEGACY'
+        : tasks.some((task) => task.status !== 'LOCKED')
+          ? 'MISSING'
+          : 'LOCKED'
 
   const sources = []
   const seenSources = new Set()
@@ -661,4 +678,36 @@ export function readTicketPlan({ root, roles = {}, taskId = null, designAuthorit
     decisions: doc.decisions,
     discoveries: doc.discoveries,
   }
+}
+
+export function detectLegacyDesignDocs({
+  root,
+  roles = {},
+  rows = [],
+  unorderedRows = [],
+  designAuthorities = null,
+}) {
+  const activeIds = []
+  const seen = new Set()
+  for (const row of [...(Array.isArray(rows) ? rows : []), ...(Array.isArray(unorderedRows) ? unorderedRows : [])]) {
+    if (typeof row?.id !== 'string' || !row.id) continue
+    if (RESERVED_TASK_IDS.has(row.id.toUpperCase())) continue
+    if (String(row.state ?? '').toUpperCase() === 'DONE') continue
+    if (/^Batch:\s+/i.test(row.work ?? '')) continue
+    if (seen.has(row.id)) continue
+    seen.add(row.id)
+    activeIds.push(row.id)
+  }
+  if (activeIds.length === 0) return []
+  const docs = loadDesignDocs(root, roles, designAuthorities)
+  const legacy = []
+  for (const taskId of activeIds) {
+    const boundary = taskIdPattern(taskId)
+    const matches = docs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
+    if (matches.length !== 1) continue
+    if (matches[0].phase === null) {
+      legacy.push({ taskId, path: matches[0].file })
+    }
+  }
+  return legacy
 }

@@ -186,4 +186,18 @@ test('playbooks, README, and status plumbing define inline-by-default (--delegat
   assert.match(readme, /workflow\.yolo|"yolo": false/)
   assert.match(readme, /maxVerifyRetries/)
   assert.match(readme, /maxRethinks/)
+
+  // Lifecycle migration and legacy-doc gating across playbooks and README
+  const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
+  assert.match(setup, /State 1D/)
+  assert.match(setup, /lifecycleMigration\.needed/)
+  assert.match(setup, /\/carapace migrate/)
+  assert.match(setup, /Never silently set `"yolo": true`/i)
+  assert.match(setup, /Never silently mark a migrated legacy doc `Phase: approved`/i)
+  assert.match(skill, /lifecycle-migration-needed/)
+  assert.match(skill, /\/carapace migrate/)
+  assert.match(execute, /Legacy `Locked` design docs without a `Phase:` line are \*\*not\*\* pre-approved/i)
+  assert.match(run, /`LEGACY` design doc/)
+  assert.match(readme, /\/carapace migrate/)
+  assert.match(readme, /lifecycle-migration-needed/)
 })
