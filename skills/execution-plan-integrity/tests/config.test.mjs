@@ -11,6 +11,8 @@ import {
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
   DEFAULT_AGENT_EFFORTS,
+  DEFAULT_WORKFLOW,
+  WORKFLOW_KEYS,
   parseJsonc,
   readExecutionConfig,
 } from '../assets/checker/check-execution-plan.mjs'
@@ -98,6 +100,11 @@ function validateSchema(instance, schema = CONFIG_SCHEMA, rootSchema = schema, p
   }
   if (Array.isArray(schema.enum) && !schema.enum.includes(instance)) {
     errors.push(`${path}: expected one of ${schema.enum.join(', ')}`)
+  }
+  if (typeof instance === 'number') {
+    if (typeof schema.minimum === 'number' && instance < schema.minimum) {
+      errors.push(`${path}: number smaller than minimum ${schema.minimum}`)
+    }
   }
   if (typeof instance === 'string') {
     if (typeof schema.minLength === 'number' && instance.length < schema.minLength) {
@@ -302,6 +309,61 @@ test('agents block schema constants and validation stay in strict parity with re
     ['empty string in extraRules', baseObject({ agents: { extraRules: [''] } })],
     ['whitespace entry in extraRules', baseObject({ agents: { extraRules: ['valid', '   '] } })],
     ['non-string entry in extraRules', baseObject({ agents: { extraRules: ['valid', 123] } })],
+  ]
+
+  for (const [label, obj] of invalidCases) {
+    assert.ok(validateSchema(obj).length > 0, `schema should reject ${label}`)
+    assert.throws(() => readExecutionConfig(repo(JSON.stringify(obj))), `checker should reject ${label}`)
+  }
+})
+
+test('workflow block schema constants and validation stay in strict parity with readExecutionConfig (REQ-TL-5, REQ-TL-13)', () => {
+  assert.deepEqual(Object.keys(CONFIG_SCHEMA.properties.workflow.properties), WORKFLOW_KEYS)
+  assert.equal(DEFAULT_WORKFLOW.yolo, false)
+  assert.equal(DEFAULT_WORKFLOW.inline, true)
+  assert.equal(DEFAULT_WORKFLOW.maxVerifyRetries, 1)
+  assert.equal(DEFAULT_WORKFLOW.maxRethinks, 1)
+
+  const validCases = [
+    ['absent workflow', baseObject()],
+    ['empty workflow object', baseObject({ workflow: {} })],
+    ['yolo true', baseObject({ workflow: { yolo: true } })],
+    ['yolo false', baseObject({ workflow: { yolo: false } })],
+    ['inline false', baseObject({ workflow: { inline: false } })],
+    ['inline true', baseObject({ workflow: { inline: true } })],
+    ['zero retries and rethinks', baseObject({ workflow: { maxVerifyRetries: 0, maxRethinks: 0 } })],
+    [
+      'complete workflow block',
+      baseObject({
+        workflow: {
+          yolo: true,
+          inline: false,
+          maxVerifyRetries: 2,
+          maxRethinks: 3,
+        },
+      }),
+    ],
+  ]
+
+  for (const [label, obj] of validCases) {
+    assert.deepEqual(validateSchema(obj), [], `schema should accept ${label}`)
+    const parsed = readExecutionConfig(repo(JSON.stringify(obj)))
+    assert.deepEqual(parsed.workflow, obj.workflow ?? null, `checker should preserve ${label}`)
+  }
+
+  const invalidCases = [
+    ['workflow is null', baseObject({ workflow: null })],
+    ['workflow is array', baseObject({ workflow: [] })],
+    ['workflow is string', baseObject({ workflow: 'yolo' })],
+    ['unknown workflow key', baseObject({ workflow: { delegate: true } })],
+    ['non-boolean workflow.yolo', baseObject({ workflow: { yolo: 'yes' } })],
+    ['non-boolean workflow.inline', baseObject({ workflow: { inline: 1 } })],
+    ['negative maxVerifyRetries', baseObject({ workflow: { maxVerifyRetries: -1 } })],
+    ['float maxVerifyRetries', baseObject({ workflow: { maxVerifyRetries: 1.5 } })],
+    ['string maxVerifyRetries', baseObject({ workflow: { maxVerifyRetries: '1' } })],
+    ['negative maxRethinks', baseObject({ workflow: { maxRethinks: -1 } })],
+    ['float maxRethinks', baseObject({ workflow: { maxRethinks: 0.5 } })],
+    ['boolean maxRethinks', baseObject({ workflow: { maxRethinks: true } })],
   ]
 
   for (const [label, obj] of invalidCases) {

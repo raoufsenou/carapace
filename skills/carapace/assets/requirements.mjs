@@ -6,9 +6,16 @@ import { listSubdirs } from './fs-utils.mjs'
 
 const RESERVED_TASK_IDS = new Set(['IDLE', 'NONE', 'SETUP'])
 const LOCKED_LINE = /^Locked\s+(\d{4}-\d{2}-\d{2})\b/
+const PHASE_LINE = /^\s*(?:\*\*)?Phase(?:\*\*)?:\s*`?(planned|approved|executed|verified)`?\b/i
+const REVISION_LINE = /^\s*(?:\*\*)?Revision(?:\*\*)?:\s*`?(\d+)`?\b/i
+const APPROVAL_LINE = /^\s*(?:\*\*)?Approval(?:\*\*)?:\s*(.+)$/i
 const AUTHORITY_CLAUSE = /\bauthority for\s+(.+?)(?:\.\s|$)/gi
 const FALLBACK_TASK_ID = /^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$/
-const RUN_VERB_RE = /(?<![A-Za-z0-9._-])run(?![A-Za-z0-9._-])/gi
+const RUN_VERB_RE = /(?<![A-Za-z0-9._-])(?:run|plan|execute|verify)(?![A-Za-z0-9._-])/gi
+const DISCOVERY_CLASS_RE = /(?:\bclass:\s*|\[|\|\s*|`)?(gap|deviation|amendment|follow-up|rethink)(?:\]|`|\s*\||\b)/i
+const DISCOVERY_OPEN_RE = /\b(?:open|unresolved|pending)\b/i
+const DISCOVERY_RESOLVED_RE = /\b(?:resolved|closed|fixed|recorded|amended|queued|re-?planned|done)\b/i
+const PLACEHOLDER_RE = /^[_*]*(?:none(?:\s+yet)?|n\/a|-)[_*.\s]*$/i
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -123,6 +130,20 @@ function parseReqDefinitionLine(line) {
   return { id, statement }
 }
 
+function parseDiscoveryEntry(text) {
+  const trimmed = text.trim()
+  if (!trimmed || PLACEHOLDER_RE.test(trimmed)) return null
+  const classMatch = DISCOVERY_CLASS_RE.exec(trimmed)
+  const kind = classMatch ? classMatch[1].toLowerCase() : null
+  const isOpen = DISCOVERY_OPEN_RE.test(trimmed)
+  const isResolved = !isOpen && DISCOVERY_RESOLVED_RE.test(trimmed)
+  return {
+    text: trimmed,
+    kind,
+    status: isResolved ? 'resolved' : 'open',
+  }
+}
+
 function parseDesignDoc(file, text, { fromAuthority }) {
   const lines = text.split(/\r?\n/)
   const roles = []
@@ -130,9 +151,21 @@ function parseDesignDoc(file, text, { fromAuthority }) {
   const ids = []
   const seenIds = new Set()
   const nonGoals = []
+  const decisionList = []
+  const discoveryItems = []
   let lockedAt = null
+  let phase = null
+  let revision = null
+  let approval = null
   let fence = null
-  let nonGoalsLevel = null
+  let section = null // { name: 'non-goals' | 'decisions' | 'discoveries', level: number }
+  let currentDecision = null
+
+  const flushDecision = () => {
+    if (!currentDecision) return
+    decisionList.push(currentDecision)
+    currentDecision = null
+  }
 
   for (const line of lines) {
     if (fence) {
@@ -148,20 +181,75 @@ function parseDesignDoc(file, text, { fromAuthority }) {
     const roleMatch = /^\s*(?:<!--|\{\/\*)\s*execution-role:\s*([a-z-]+)\s*(?:-->|\*\/\})/i.exec(line)
     if (roleMatch) roles.push(roleMatch[1].toLowerCase())
 
-    if (nonGoalsLevel !== null) {
-      const heading = /^(#{1,6})\s+/.exec(line)
-      if (heading && heading[1].length <= nonGoalsLevel) {
-        nonGoalsLevel = null
-      } else {
-        if (/^\s*[-*]\s+/.test(line)) nonGoals.push(line.replace(/^\s*[-*]\s+/, '').trim())
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line)
+    if (heading && section && heading[1].length <= section.level) {
+      if (section.name === 'decisions') flushDecision()
+      section = null
+    }
+
+    if (heading) {
+      const level = heading[1].length
+      const title = heading[2].trim()
+      if (level >= 2 && level <= 3 && /^Non-goals\b/i.test(title)) {
+        section = { name: 'non-goals', level }
+        continue
+      }
+      if (level >= 2 && level <= 3 && /^Decisions\b/i.test(title)) {
+        section = { name: 'decisions', level }
+        continue
+      }
+      if (level >= 2 && level <= 3 && /^Discoveries\b/i.test(title)) {
+        section = { name: 'discoveries', level }
         continue
       }
     }
 
-    const nonGoalsHeading = /^(#{2,3})\s+Non-goals\b/i.exec(line)
-    if (nonGoalsHeading) {
-      nonGoalsLevel = nonGoalsHeading[1].length
+    if (section?.name === 'non-goals') {
+      if (/^\s*[-*]\s+/.test(line)) nonGoals.push(line.replace(/^\s*[-*]\s+/, '').trim())
       continue
+    }
+
+    if (section?.name === 'decisions') {
+      const decMatch = /^(?:#{3,4}\s+|\*\*)?(D\d+)\b[\s.:—–-]*(.*)$/i.exec(line.trim())
+      if (decMatch && !/^\s*\d+\.\s+/.test(line)) {
+        flushDecision()
+        currentDecision = { id: decMatch[1].toUpperCase(), optionsCount: 0, recommendedCount: 0 }
+        continue
+      }
+      if (currentDecision && (/^\s*\d+\.\s+/.test(line) || /^\s*[-*]\s+/.test(line))) {
+        currentDecision.optionsCount += 1
+        if (/\(Recommended\)/i.test(line)) currentDecision.recommendedCount += 1
+      }
+      continue
+    }
+
+    if (section?.name === 'discoveries') {
+      if (/^\s*[-*]\s+/.test(line)) {
+        const entry = parseDiscoveryEntry(line.replace(/^\s*[-*]\s+/, ''))
+        if (entry) discoveryItems.push(entry)
+      } else if (/^\s*\|(.+)\|\s*$/.test(line)) {
+        const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim())
+        const isSep = cells.every((c) => /^:?-+:?$/.test(c))
+        const isHeader = /^(?:discovery|finding|item|id)$/i.test(cells[0] ?? '')
+        if (!isSep && !isHeader) {
+          const entry = parseDiscoveryEntry(cells.join(' | '))
+          if (entry) discoveryItems.push(entry)
+        }
+      }
+      continue
+    }
+
+    if (!phase) {
+      const phaseMatch = PHASE_LINE.exec(line)
+      if (phaseMatch) phase = phaseMatch[1].toLowerCase()
+    }
+    if (revision === null) {
+      const revMatch = REVISION_LINE.exec(line)
+      if (revMatch) revision = Number.parseInt(revMatch[1], 10)
+    }
+    if (!approval) {
+      const appMatch = APPROVAL_LINE.exec(line)
+      if (appMatch) approval = appMatch[1].trim()
     }
 
     if (!lockedAt) {
@@ -179,11 +267,50 @@ function parseDesignDoc(file, text, { fromAuthority }) {
       ids.push({ id: req.id, statement: req.statement, source: { path: file, anchor: req.id } })
     }
   }
+  flushDecision()
 
   if (roles.some((role) => role !== 'design')) return null
   if (!fromAuthority && !roles.includes('design')) return null
 
-  return { file, authorityClauses, ids, nonGoals, lockedAt }
+  if (!lockedAt && approval && phase && phase !== 'planned') {
+    const dateMatch = /\b(\d{4}-\d{2}-\d{2})\b/.exec(approval)
+    if (dateMatch) lockedAt = dateMatch[1]
+  }
+
+  const decisionIssues = []
+  for (const decision of decisionList) {
+    if (decision.optionsCount > 0 && decision.recommendedCount !== 1) {
+      decisionIssues.push({
+        id: decision.id,
+        recommendedCount: decision.recommendedCount,
+        message:
+          decision.recommendedCount === 0
+            ? `${decision.id} has no option marked (Recommended).`
+            : `${decision.id} marks ${decision.recommendedCount} options (Recommended); exactly one is required.`,
+      })
+    }
+  }
+
+  const discoveries = {
+    total: discoveryItems.length,
+    open: discoveryItems.filter((item) => item.status !== 'resolved').length,
+    unclassified: discoveryItems.filter((item) => !item.kind).length,
+    hasOpenVerifyGaps: discoveryItems.some((item) => item.kind === 'gap' && item.status !== 'resolved'),
+    items: discoveryItems,
+  }
+
+  return {
+    file,
+    authorityClauses,
+    ids,
+    nonGoals,
+    lockedAt,
+    phase,
+    revision,
+    approval,
+    decisions: { count: decisionList.length, issues: decisionIssues },
+    discoveries,
+  }
 }
 
 function loadDesignDocs(root, roles, designAuthorities) {
@@ -344,6 +471,7 @@ function readSingleTaskBrief(taskId, docs) {
       ids: doc.ids,
       nonGoals: doc.nonGoals,
       lockedAt: doc.lockedAt,
+      phase: doc.phase,
     })
   }
 
@@ -361,6 +489,14 @@ function readSingleTaskBrief(taskId, docs) {
   const source = { path: found.file, anchor: found.ids[0]?.id ?? found.authority }
   if (found.ids.length === 0) {
     return { ...emptyRequirements(taskId, `${found.file} has no frozen REQ definitions.`), source }
+  }
+  if (found.phase === 'planned') {
+    return {
+      ...emptyRequirements(taskId, `${found.file} is in phase 'planned' and not yet approved.`),
+      source,
+      ids: found.ids,
+      nonGoals: found.nonGoals,
+    }
   }
   if (!found.lockedAt) {
     return {
@@ -491,4 +627,38 @@ export function readRequirementsBrief({
   if (effectiveIds.length === 1) return readSingleTaskBrief(effectiveIds[0], docs)
   const tasks = effectiveIds.map((id) => readSingleTaskBrief(id, docs))
   return aggregateTaskBriefs(effectiveIds, tasks)
+}
+
+export function emptyTicketPlan(taskId = null) {
+  return {
+    taskId,
+    path: null,
+    phase: null,
+    revision: null,
+    approval: null,
+    hasOpenVerifyGaps: false,
+    decisions: { count: 0, issues: [] },
+    discoveries: { total: 0, open: 0, unclassified: 0, hasOpenVerifyGaps: false, items: [] },
+  }
+}
+
+export function readTicketPlan({ root, roles = {}, taskId = null, designAuthorities = null }) {
+  if (typeof taskId !== 'string' || !taskId || RESERVED_TASK_IDS.has(taskId)) {
+    return emptyTicketPlan(null)
+  }
+  const docs = loadDesignDocs(root, roles, designAuthorities)
+  const boundary = taskIdPattern(taskId)
+  const matches = docs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
+  if (matches.length !== 1) return emptyTicketPlan(taskId)
+  const doc = matches[0]
+  return {
+    taskId,
+    path: doc.file,
+    phase: doc.phase,
+    revision: doc.revision,
+    approval: doc.approval,
+    hasOpenVerifyGaps: doc.discoveries.hasOpenVerifyGaps,
+    decisions: doc.decisions,
+    discoveries: doc.discoveries,
+  }
 }

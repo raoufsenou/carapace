@@ -2,30 +2,60 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runChecks } from '../../app-slop-audit/assets/checker/check-records.mjs'
 import { CANONICAL_PLAN_PATH, checkExecutionProject, readConfigObject } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
-import { DEFAULT_CONFIG, DEFAULT_PROOF_DIR, resolveAgents, resolveCapabilities, safeRelative } from './config.mjs'
+import {
+  DEFAULT_CONFIG,
+  DEFAULT_PROOF_DIR,
+  resolveAgents,
+  resolveCapabilities,
+  resolveWorkflow,
+  safeRelative,
+} from './config.mjs'
 import { renderBar } from './render.mjs'
 import { parseRegisterStatus } from './register.mjs'
 import { inspectAuditState } from './audit.mjs'
 import { detectAppProfile } from './app-profile.mjs'
 import { detectUncommittedCapabilityChange, readGitState } from './git.mjs'
 import { detectInterruptedSteps } from './proofs.mjs'
-import { buildStageAndOptions, evaluatePromptConflicts, hasInlineFlag, optionCapability } from './prompt.mjs'
-import { emptyRequirements, readRequirementsBrief, targetTaskIds } from './requirements.mjs'
+import {
+  buildStageAndOptions,
+  evaluatePromptConflicts,
+  optionCapability,
+  parseInlineFlag,
+  parsePromptAction,
+  parseYoloFlag,
+} from './prompt.mjs'
+import {
+  emptyRequirements,
+  emptyTicketPlan,
+  readRequirementsBrief,
+  readTicketPlan,
+  targetTaskIds,
+} from './requirements.mjs'
+
+function buildGate(workflow, { yolo, inline, prompt }) {
+  const flagYolo = typeof yolo === 'boolean' ? yolo : parseYoloFlag(prompt)
+  const flagInline = typeof inline === 'boolean' ? inline : parseInlineFlag(prompt)
+  return {
+    yolo: flagYolo !== null ? flagYolo : workflow.yolo.value,
+    yoloSource: flagYolo !== null ? 'flag' : workflow.yolo.source,
+    inline: flagInline !== null ? flagInline : workflow.inline.value,
+    inlineSource: flagInline !== null ? 'flag' : workflow.inline.source,
+    maxVerifyRetries: workflow.maxVerifyRetries.value,
+    maxRethinks: workflow.maxRethinks.value,
+  }
+}
 
 export function readCarapaceStatus({
   root = process.cwd(),
   configPath = DEFAULT_CONFIG,
   prompt = null,
   check = false,
-  yolo = true,
-  inline = false,
+  yolo = undefined,
+  inline = undefined,
 } = {}) {
   const relConfig = safeRelative(configPath)
   if (!relConfig) throw new Error('Config path must be a non-empty repository-relative path.')
   const absConfig = join(root, relConfig)
-  // The flag can be passed as its own argv item (plan.inline) or inside the prompt text the skill
-  // builds from `$ARGUMENTS`. Either way the gate is deterministic and visible in `--json`.
-  const gate = { yolo, inline: inline || hasInlineFlag(prompt) }
   const detectedAppProfile = detectAppProfile(root)
   const gitState = readGitState(root)
   const appProfile = {
@@ -35,6 +65,8 @@ export function readCarapaceStatus({
   }
 
   if (!existsSync(absConfig)) {
+    const workflow = resolveWorkflow({})
+    const gate = buildGate(workflow, { yolo, inline, prompt })
     const legacyPlanCandidate = ['PLAN.md', 'docs/PLAN.md'].find((p) => existsSync(join(root, p))) ?? null
     const auditState = inspectAuditState(root, [], gitState.headCommit)
     const base = {
@@ -63,17 +95,22 @@ export function readCarapaceStatus({
         },
       },
       agents: resolveAgents({}),
+      workflow,
       requirements: emptyRequirements(),
+      ticketPlan: emptyTicketPlan(),
     }
     const { stage, options } = buildStageAndOptions(base)
-    const preflight = evaluatePromptConflicts({ ...base, stage, options, gate }, prompt)
-    return { ...base, stage, options, preflight, gate }
+    const action = parsePromptAction(prompt, base)
+    const preflight = evaluatePromptConflicts({ ...base, stage, options, gate, action }, prompt)
+    return { ...base, stage, options, action, preflight, gate }
   }
 
   const config = readConfigObject(root, relConfig)
   const capabilities = resolveCapabilities(config, appProfile)
   capabilities.uncommittedChange = detectUncommittedCapabilityChange(root, relConfig, config, gitState)
   const agents = resolveAgents(config)
+  const workflow = resolveWorkflow(config)
+  const gate = buildGate(workflow, { yolo, inline, prompt })
   const canonical = safeRelative(config?.canonical)
   if (!canonical) throw new Error(`Invalid canonical path in ${relConfig}`)
   const legacyCanonical = canonical !== CANONICAL_PLAN_PATH ? canonical : null
@@ -98,11 +135,14 @@ export function readCarapaceStatus({
       gitState,
       capabilities,
       agents,
+      workflow,
       requirements: emptyRequirements(),
+      ticketPlan: emptyTicketPlan(),
     }
     const { stage, options } = buildStageAndOptions(base)
-    const preflight = evaluatePromptConflicts({ ...base, stage, options, gate }, prompt)
-    return { ...base, stage, options, preflight, gate }
+    const action = parsePromptAction(prompt, base)
+    const preflight = evaluatePromptConflicts({ ...base, stage, options, gate, action }, prompt)
+    return { ...base, stage, options, action, preflight, gate }
   }
 
   const parsed = parseRegisterStatus(readFileSync(absCanonical, 'utf8'))
@@ -110,6 +150,17 @@ export function readCarapaceStatus({
 
   const auditState = inspectAuditState(root, parsed.rows, gitState.headCommit)
   const interruptedSteps = detectInterruptedSteps(root, proofDir, parsed.rows, parsed.now, parsed.isBatch)
+  const action = parsePromptAction(prompt, parsed)
+  const resolvedTaskIds = targetTaskIds(
+    { now: parsed.now, rows: parsed.rows, unorderedRows: parsed.unorderedRows },
+    prompt,
+  )
+  const planTaskId = action.taskId ?? resolvedTaskIds[0] ?? null
+  const ticketPlan = readTicketPlan({
+    root,
+    roles: config?.roles ?? {},
+    taskId: planTaskId,
+  })
   const base = {
     initialized: true,
     canonical,
@@ -122,15 +173,14 @@ export function readCarapaceStatus({
     gitState,
     capabilities,
     agents,
+    workflow,
     requirements: readRequirementsBrief({
       root,
       roles: config?.roles ?? {},
-      taskIds: targetTaskIds(
-        { now: parsed.now, rows: parsed.rows, unorderedRows: parsed.unorderedRows },
-        prompt,
-      ),
+      taskIds: resolvedTaskIds,
       rows: parsed.rows,
     }),
+    ticketPlan,
   }
   const { stage, recommendedNextPrompt, options: rawOptions } = buildStageAndOptions(base)
   const options = rawOptions.map((option) => {
@@ -154,7 +204,7 @@ export function readCarapaceStatus({
   const label = legacyCanonical
     ? `${parsed.label} (migrate ${legacyCanonical} -> ${CANONICAL_PLAN_PATH})`
     : parsed.label
-  const withStage = { ...base, label, nextPrompt, stage, options, gate }
+  const withStage = { ...base, label, nextPrompt, stage, options, action, gate }
   const preflight = evaluatePromptConflicts(withStage, prompt)
   const result = { ...withStage, preflight }
 

@@ -1,0 +1,520 @@
+{
+  "schema": 1,
+  "taskId": "TICKET-LIFECYCLE",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-06",
+  "supersedes": [
+    "AGENT-CUSTOMIZATION",
+    "INLINE-EXECUTION"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-TL-1",
+      "statement": "Three phase commands, and verify keeps its repo-wide meaning",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "export function parsePromptAction(rawPrompt, status = {}) {"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "const action = parsePromptAction(prompt, parsed)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-2",
+      "statement": "plan <ID> writes one plan document whose decisions each carry a recommendation and a reason",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "**Mandatory decision rule**"
+        },
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "const decisionIssues = []"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'plan-decision-recommendation'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-3",
+      "statement": "The phase lives in the plan document; the register is unchanged",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "export function readTicketPlan({ root, roles = {}, taskId = null, designAuthorities = null }) {"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "const ticketPlan = readTicketPlan({"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-4",
+      "statement": "Phase gates",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'execute-phase-not-approved'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'verify-phase-not-executed'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-5",
+      "statement": "Yolo is opt-in, resolved flag > configuration > default off",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+          "symbol": "\"maxVerifyRetries\":"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "function readWorkflow(config) {"
+        },
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "export function resolveWorkflow(config) {"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "export function parseYoloFlag(text) {"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-6",
+      "statement": "Without yolo the run stops at the plan; with yolo the plan is auto-approved and the chain runs",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-6"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "Auto-approve the plan with no exception"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "**Yolo mode (`gate.yolo === true`, via `--yolo` or `workflow.yolo: true`)**"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-7",
+      "statement": "Execute respects the plan, tests risky assumptions first, and records deviations and discoveries",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-7"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/execute.md",
+          "symbol": "### 2. Spike-first check on risky assumptions"
+        },
+        {
+          "path": "skills/carapace/references/execute.md",
+          "symbol": "### 4. Deviations and the discovery classification rule"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-8",
+      "statement": "Verify is independent and proves the plan was delivered",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-8"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "### 2. Independence rule"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "self-verified (inline)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-9",
+      "statement": "Audit fix steps and batches use generated plans and never skip verify",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-9"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "**Pre-batch plan requirement (`REQ-TL-9`)**"
+        },
+        {
+          "path": "skills/carapace/references/decide.md",
+          "symbol": "**Generated plans (`REQ-TL-9`)**"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-10",
+      "statement": "Menu and next-step follow the phase",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-10"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "recommendedNextPrompt: `/carapace verify ${now}`"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "recommendedNextPrompt: `/carapace execute ${now}`"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "recommendedNextPrompt: `/carapace plan ${now}`"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-11",
+      "statement": "Playbooks and README document the lifecycle",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-11"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "`plan <ID>` (ticket planning, decisions with `(Recommended)` + reason"
+        },
+        {
+          "path": "README.md",
+          "symbol": "## Workflow configuration"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-12",
+      "statement": "Full repository verification stays green, with no live install",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-12"
+      },
+      "evidence": [
+        {
+          "path": "scripts/verify.mjs",
+          "symbol": "export const JS_TEST_SUITES = Object.freeze(["
+        },
+        {
+          "path": "skills/execution-plan-integrity/scripts/artifact.mjs",
+          "symbol": "'assets/checker/check-execution-plan.mjs': '30b14d966c5c6ac9b5902260ed380d570bb190ec913ac0bca74a301c0983df74'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        },
+        {
+          "kind": "static",
+          "command": "node skills/execution-plan-integrity/scripts/validate.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        },
+        {
+          "kind": "static",
+          "command": "node scripts/check-live-tools-guard.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-13",
+      "statement": "Inline execution is the default, resolved flag > configuration > default on",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-13"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "export function parseInlineFlag(text) {"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "function buildGate(workflow, { yolo, inline, prompt }) {"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "### Inline execution (`--inline` default; `--delegate` to opt in)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-14",
+      "statement": "Discovery classification, plan revisions, and never reopening DONE tickets",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-14"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "function parseDiscoveryEntry(text) {"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'unresolved-discoveries'"
+        },
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "### 4. Plan revisions (`rethink` or `amendment`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    },
+    {
+      "id": "REQ-TL-15",
+      "statement": "Plan assumptions and measurable result criteria",
+      "source": {
+        "path": "docs/ticket-lifecycle-design.md",
+        "anchor": "REQ-TL-15"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "## Assumptions"
+        },
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "## Result criteria"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "**Result criteria**:"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-06"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+    "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+    "skills/execution-plan-integrity/scripts/artifact.mjs",
+    "skills/execution-plan-integrity/tests/config.test.mjs",
+    "skills/carapace/assets/config.mjs",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/requirements.mjs",
+    "skills/carapace/assets/status.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/execute.md",
+    "skills/carapace/references/verify.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/requirements.md",
+    "skills/carapace/references/decide.md",
+    "skills/carapace/references/audit.md",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references.test.mjs",
+    "README.md",
+    "docs/ticket-lifecycle-design.md",
+    "docs/inline-execution-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/TICKET-LIFECYCLE.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "node skills/carapace/assets/status.mjs --root <repo> --json --prompt \"execute TL-1 --discuss --delegate\"",
+      "implementation": "skills/carapace/assets/core.mjs#buildGate(workflow, { yolo, inline, prompt })",
+      "consumer": "skills/carapace/assets/status.test.mjs#ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPrompt, and workflow precedence"
+    },
+    {
+      "entryPoint": "/carapace verify TL-1",
+      "implementation": "skills/carapace/assets/prompt.mjs#parsePromptAction(rawPrompt, status = {})",
+      "consumer": "skills/carapace/assets/status.test.mjs#verify-phase-not-executed"
+    },
+    {
+      "entryPoint": "node skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs --root <repo>",
+      "implementation": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs#readWorkflow(config)",
+      "consumer": "skills/execution-plan-integrity/tests/config.test.mjs#workflow block schema constants and validation stay in strict parity"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Out-of-order execute or verify invocations are rejected with actionable conflicts rather than proceeding silently.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs asserts execute-phase-not-approved when phase is missing/planned/executed-without-gaps and verify-phase-not-executed when phase is not executed.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Unclassified or unresolved entries in a plan document's Discoveries section block verify <ID>.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs asserts unresolved-discoveries conflict when Discoveries has open or unclassified entries and clears once all entries are classified and resolved.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Malformed workflow config values and non-standalone flag prefixes are rejected.",
+      "kind": "test",
+      "evidence": "skills/execution-plan-integrity/tests/config.test.mjs rejects unknown workflow keys, non-booleans, and negative/float retry or rethink counts; status.test.mjs rejects --discuss-all, --discuss=true, --delegate-all, and --delegate=true.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No live install or update was run against maintainer harness homes; installer tests ran only in temporary directories.",
+    "No git commit, branch, or worktree mutation was performed without explicit maintainer authorization."
+  ],
+  "closedRow": "| 16 | `TICKET-LIFECYCLE` | `IMPLEMENTATION` | `NOW` | Split ticket delivery into `plan <ID>` / `execute <ID>` / `verify <ID>` per `REQ-TL-1` through `REQ-TL-15`: plan documents whose decisions each carry options, one `(Recommended)`, and a reason; phase recorded in the plan document with phase gates; opt-in yolo (`--yolo` / `--discuss` > `workflow.yolo` > default off) that auto-approves plans and chains the phases; independent verify that alone closes a ticket, with a configurable retry limit; discovery classification (`gap`, `deviation`, `amendment`, `follow-up`, `rethink`), plan revisions with `workflow.maxRethinks`, spike-first `Assumptions`, and measurable `Result criteria`; inline execution as the configurable default (`--delegate` / `--inline` > `workflow.inline` > on) with delegation as opt-in; generated plans for audit fixes and batch members; phase-aware menu and next step; playbooks, README, and tests updated. Done when every REQ-TL is proven and `node scripts/verify.mjs`, the checker, skill validation, and the live-tools guard pass; no live install. | `docs/ticket-lifecycle-design.md`; `D-TICKET-LIFECYCLE`. |",
+  "notes": [
+    "Self-verified (inline): no subagents spawned; every requirement, file diff, and checker gate was verified directly in the orchestrator context.",
+    "Supersedes AGENT-CUSTOMIZATION's artifact.mjs SHA-256 hashes (updated for workflow config) and INLINE-EXECUTION's opt-in inline plumbing (replaced by inline-by-default with --delegate / --inline and workflow.inline)."
+  ]
+}

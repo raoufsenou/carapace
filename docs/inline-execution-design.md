@@ -10,6 +10,16 @@ must make the orchestrator perform the work in its own context, with no `carapac
 subagent spawn. The flag applies to any delegatable command (`run`, a `Batch:` row,
 multi-app `audit`, and `advise` / `prompt` fan-out analysis), not just a single step.
 
+## Amendments
+
+**2026-12-06 — inline becomes the default (maintainer direction, `D-TICKET-LIFECYCLE`).**
+REQ-INLINE-1's "absence always means `false`" and the non-goal that delegation stays the
+default are superseded by REQ-TL-13 in `docs/ticket-lifecycle-design.md`: inline resolves
+flag > `workflow.inline` > default `true`, and delegation becomes the opt-in through
+`--delegate` or `workflow.inline: false`, while `--inline` stays to force inline. REQ-INLINE-2 (the mode changes only who
+executes) and REQ-INLINE-3's inline behaviors stay in force. The `INLINE-EXECUTION` closure
+proof remains history; `TICKET-LIFECYCLE` records the supersession when it closes.
+
 ## Frozen requirements
 
 ### REQ-INLINE-1 — `--inline` is a deterministic, machine-visible execution-mode flag

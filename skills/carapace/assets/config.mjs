@@ -5,13 +5,14 @@ import {
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
   DEFAULT_AGENT_EFFORTS,
+  DEFAULT_WORKFLOW,
 } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
 
 const DEFAULT_CONFIG = '.execution-plan-integrity.json'
 const DEFAULT_PROOF_DIR = 'docs/execution-proofs'
 const BAR_CELLS = 16
 const USAGE =
-  'Usage: node status.mjs [--root repository] [--config repository-relative-path] [--json] [--check] [--prompt text] [--no-yolo] [--inline]'
+  'Usage: node status.mjs [--root repository] [--config repository-relative-path] [--json] [--check] [--prompt text] [--yolo] [--discuss] [--inline] [--delegate]'
 
 function safeRelative(value) {
   if (typeof value !== 'string' || value.length === 0 || isAbsolute(value)) return null
@@ -26,8 +27,8 @@ export function commandPlan(args) {
   let json = false
   let check = false
   let prompt = null
-  let yolo = true
-  let inline = false
+  let yolo
+  let inline
 
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]
@@ -39,7 +40,7 @@ export function commandPlan(args) {
       check = true
       continue
     }
-    if (flag === '--no-yolo') {
+    if (flag === '--discuss' || flag === '--no-yolo') {
       yolo = false
       continue
     }
@@ -49,6 +50,10 @@ export function commandPlan(args) {
     }
     if (flag === '--inline') {
       inline = true
+      continue
+    }
+    if (flag === '--delegate') {
+      inline = false
       continue
     }
     const value = args[index + 1]
@@ -73,8 +78,8 @@ export function commandPlan(args) {
   if (json) plan.json = true
   if (check) plan.check = true
   if (prompt !== null) plan.prompt = prompt
-  if (!yolo) plan.yolo = false
-  if (inline) plan.inline = true
+  if (yolo !== undefined) plan.yolo = yolo
+  if (inline !== undefined) plan.inline = inline
   return plan
 }
 export function resolveCapabilities(config, appProfile = {}, gitState = {}) {
@@ -165,6 +170,27 @@ export function resolveAgents(config) {
         .filter(Boolean)
     : []
   return { tiers, packageManager, packageManagerSource, extraRules }
+}
+
+export function resolveWorkflow(config) {
+  const raw = isPlainObject(config?.workflow) ? config.workflow : {}
+  const yolo =
+    typeof raw.yolo === 'boolean'
+      ? { value: raw.yolo, source: 'config' }
+      : { value: DEFAULT_WORKFLOW.yolo, source: 'default' }
+  const inline =
+    typeof raw.inline === 'boolean'
+      ? { value: raw.inline, source: 'config' }
+      : { value: DEFAULT_WORKFLOW.inline, source: 'default' }
+  const maxVerifyRetries =
+    typeof raw.maxVerifyRetries === 'number' && Number.isInteger(raw.maxVerifyRetries) && raw.maxVerifyRetries >= 0
+      ? { value: raw.maxVerifyRetries, source: 'config' }
+      : { value: DEFAULT_WORKFLOW.maxVerifyRetries, source: 'default' }
+  const maxRethinks =
+    typeof raw.maxRethinks === 'number' && Number.isInteger(raw.maxRethinks) && raw.maxRethinks >= 0
+      ? { value: raw.maxRethinks, source: 'config' }
+      : { value: DEFAULT_WORKFLOW.maxRethinks, source: 'default' }
+  return { yolo, inline, maxVerifyRetries, maxRethinks }
 }
 
 export { DEFAULT_CONFIG, DEFAULT_PROOF_DIR, BAR_CELLS, USAGE, safeRelative }

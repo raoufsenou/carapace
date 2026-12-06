@@ -15,7 +15,7 @@ import {
 import { detectAppProfile } from './app-profile.mjs'
 import { resolveAgents, resolveCapabilities } from './config.mjs'
 import { analyzeFanoutReadiness } from './fanout.mjs'
-import { evaluatePromptConflicts, hasInlineFlag, optionCapability } from './prompt.mjs'
+import { evaluatePromptConflicts, hasInlineFlag, optionCapability, parseInlineFlag, parsePromptAction, parseYoloFlag } from './prompt.mjs'
 import { readRequirementsBrief, targetTaskId, targetTaskIds } from './requirements.mjs'
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'status.mjs')
@@ -56,16 +56,37 @@ test('commandPlan parses --root, --config, --json, --check, and --prompt and rej
     configPath: '.execution-plan-integrity.json',
     yolo: false,
   })
+  assert.deepEqual(commandPlan(['--discuss']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    yolo: false,
+  })
   assert.deepEqual(commandPlan(['--no-yolo', '--yolo']), {
     root: process.cwd(),
     configPath: '.execution-plan-integrity.json',
+    yolo: true,
+  })
+  assert.deepEqual(commandPlan(['--yolo', '--discuss']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    yolo: false,
   })
   assert.deepEqual(commandPlan(['--inline']), {
     root: process.cwd(),
     configPath: '.execution-plan-integrity.json',
     inline: true,
   })
-  assert.deepEqual(commandPlan(['--root', '/tmp/demo', '--inline', '--no-yolo']), {
+  assert.deepEqual(commandPlan(['--delegate']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    inline: false,
+  })
+  assert.deepEqual(commandPlan(['--inline', '--delegate']), {
+    root: process.cwd(),
+    configPath: '.execution-plan-integrity.json',
+    inline: false,
+  })
+  assert.deepEqual(commandPlan(['--root', '/tmp/demo', '--inline', '--discuss']), {
     root: '/tmp/demo',
     configPath: '.execution-plan-integrity.json',
     yolo: false,
@@ -248,7 +269,7 @@ test('readCarapaceStatus and CLI output work for uninitialized, legacy canonical
   assert.equal(run.status, 0, run.stderr)
   assert.equal(
     run.stdout,
-    'Carapace: [████████░░░░░░░░] 1/2 (50%) · NOW: P2.1\nNext → /carapace run P2.1\n',
+    'Carapace: [████████░░░░░░░░] 1/2 (50%) · NOW: P2.1\nNext → /carapace plan P2.1\n',
   )
 })
 
@@ -591,7 +612,7 @@ test('capability profiles gate project-type engines and preflight requests', () 
   assert.equal(docs.preflight.conflicts[0].options[0].recommended, true)
   // A bare audit has no scope yet, so the menu stays actionable; the scoped request is gated above.
   assert.equal(docs.options.find((option) => option.id === 'audit')?.disabled, undefined)
-  assert.equal(docs.nextPrompt, '/carapace run P1.1')
+  assert.equal(docs.nextPrompt, '/carapace plan P1.1')
 
   // Explicit capabilities override the profile; drift is reported, not silently fixed.
   write(root, '.execution-plan-integrity.json', config({ profile: 'docs-only', capabilities: { uiAudit: true } }))
@@ -701,7 +722,7 @@ test('pre-run requirements brief is extracted from the locked design authority',
 
   rmSync(join(root, 'docs/test-requirements.md'), { force: true })
   rmSync(join(root, 'docs/duplicate-requirements.md'), { force: true })
-  const missing = readCarapaceStatus({ root, prompt: 'run REQ-TEST-STEP' })
+  const missing = readCarapaceStatus({ root, prompt: 'run REQ-TEST-STEP', yolo: true })
   assert.equal(missing.requirements.status, 'MISSING')
   assert.match(missing.requirements.note, /No design-role document/)
   // Yolo still preflights and shows the brief, but does not stop for a decision.
@@ -709,11 +730,11 @@ test('pre-run requirements brief is extracted from the locked design authority',
   assert.equal(missing.preflight.warnings[0].kind, 'requirements-not-locked')
   assert.equal(missing.preflight.conflicts.length, 0)
 
-  // --no-yolo makes the same missing authority a blocking decision.
+  // Default discuss mode (yolo: false) makes the same missing authority a blocking decision.
   const gated = readCarapaceStatus({ root, prompt: 'run REQ-TEST-STEP', yolo: false })
   assert.equal(gated.preflight.hasConflict, true)
   assert.equal(gated.preflight.conflicts[0].kind, 'requirements-not-locked')
-  assert.match(gated.preflight.conflicts[0].options[0].command, /lock in the requirements/)
+  assert.equal(gated.preflight.conflicts[0].options[0].command, '/carapace plan REQ-TEST-STEP')
 })
 
 test('fanout analysis preserves non-IMPLEMENTATION register gates and rejects unscoped rows (REQ-RW-4)', () => {
@@ -1529,7 +1550,7 @@ test('preflight guards IDLE/NONE, checks bare task-ID runs, and anchors lifecycl
     const gatedMissing = readCarapaceStatus({ root, prompt, yolo: false })
     assert.equal(gatedMissing.preflight.hasConflict, true)
     assert.equal(gatedMissing.preflight.conflicts[0]?.kind, 'requirements-not-locked')
-    assert.equal(gatedMissing.preflight.conflicts[0]?.options[0].command, '/carapace lock in the requirements for REQ-TEST-STEP')
+    assert.equal(gatedMissing.preflight.conflicts[0]?.options[0].command, '/carapace plan REQ-TEST-STEP')
   }
 
   write(
@@ -2532,30 +2553,45 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   )
   commitAll(noYoloRoot, 'init --no-yolo fixture')
 
+  // Default is discuss (yolo: false, inline: true); --yolo opts in, --discuss and --no-yolo force off.
   const nyDefault = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
-  assert.equal(nyDefault.gate.yolo, true)
-  assert.equal(nyDefault.preflight.hasConflict, false)
-  assert.ok(nyDefault.preflight.warnings.some((w) => w.kind === 'requirements-not-locked'))
+  assert.equal(nyDefault.gate.yolo, false)
+  assert.equal(nyDefault.gate.yoloSource, 'default')
+  assert.equal(nyDefault.gate.inline, true)
+  assert.equal(nyDefault.gate.inlineSource, 'default')
+  assert.equal(nyDefault.preflight.hasConflict, true)
+  assert.equal(nyDefault.preflight.conflicts[0].kind, 'requirements-not-locked')
+  assert.equal(nyDefault.preflight.conflicts[0].options[0].command, '/carapace plan NY-1')
+
+  const nyYolo = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1', '--yolo'])
+  assert.equal(nyYolo.gate.yolo, true)
+  assert.equal(nyYolo.gate.yoloSource, 'flag')
+  assert.equal(nyYolo.preflight.hasConflict, false)
+  assert.ok(nyYolo.preflight.warnings.some((w) => w.kind === 'requirements-not-locked'))
 
   for (const prompt of ['run NY-1', 'NY-1']) {
-    const nyStrict = runStatusJson(noYoloRoot, ['--prompt', prompt, '--no-yolo'])
-    assert.equal(nyStrict.gate.yolo, false)
-    assert.equal(nyStrict.preflight.hasConflict, true)
-    const reqConflict = nyStrict.preflight.conflicts.find((c) => c.kind === 'requirements-not-locked')
-    assert.ok(reqConflict)
-    assert.equal(reqConflict.options[0].command, '/carapace lock in the requirements for NY-1')
+    for (const flag of ['--discuss', '--no-yolo']) {
+      const nyStrict = runStatusJson(noYoloRoot, ['--prompt', prompt, flag])
+      assert.equal(nyStrict.gate.yolo, false)
+      assert.equal(nyStrict.gate.yoloSource, 'flag')
+      assert.equal(nyStrict.preflight.hasConflict, true)
+      const reqConflict = nyStrict.preflight.conflicts.find((c) => c.kind === 'requirements-not-locked')
+      assert.ok(reqConflict)
+      assert.equal(reqConflict.options[0].command, '/carapace plan NY-1')
+    }
   }
 
   write(noYoloRoot, 'docs/ny-design.md', designDoc(['NY-1'], [['REQ-NY-1', 'Strict gate holds']]))
-  const nyLocked = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1', '--no-yolo'])
+  const nyLocked = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1', '--discuss'])
   assert.equal(nyLocked.requirements.status, 'LOCKED')
   assert.deepEqual(nyLocked.preflight.conflicts, [])
   assert.deepEqual(nyLocked.preflight.warnings, [])
   assert.equal(runCli(CLI, ['--root', noYoloRoot, '--check']).status, 0)
 
-  // --inline is observable in `gate` whether it arrives as an argv flag or inside --prompt text.
+  // Inline is default; --delegate opts into delegation; --inline forces inline; preflight stays identical.
   const lockedBaseline = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
-  assert.equal(lockedBaseline.gate.inline, false)
+  assert.equal(lockedBaseline.gate.inline, true)
+  assert.equal(lockedBaseline.gate.inlineSource, 'default')
   for (const args of [
     ['--prompt', 'run NY-1 --inline'],
     ['--inline', '--prompt', 'run NY-1'],
@@ -2563,12 +2599,17 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   ]) {
     const inlineStatus = runStatusJson(noYoloRoot, args)
     assert.equal(inlineStatus.gate.inline, true, args.join(' '))
-    assert.equal(inlineStatus.gate.yolo, true, args.join(' '))
+    assert.equal(inlineStatus.gate.inlineSource, 'flag', args.join(' '))
+    assert.equal(inlineStatus.gate.yolo, false, args.join(' '))
   }
+  const delegateStatus = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1 --delegate'])
+  assert.equal(delegateStatus.gate.inline, false)
+  assert.equal(delegateStatus.gate.inlineSource, 'flag')
+  assert.deepEqual(delegateStatus.preflight, lockedBaseline.preflight)
   assert.deepEqual(runStatusJson(noYoloRoot, ['--prompt', 'run NY-1 --inline']).preflight, lockedBaseline.preflight)
   assert.deepEqual(runStatusJson(noYoloRoot, ['--prompt', 'NY-1 --inline']).preflight, runStatusJson(noYoloRoot, ['--prompt', 'NY-1']).preflight)
   assert.equal(readCarapaceStatus({ root: noYoloRoot, prompt: 'run NY-1 --inline' }).gate.inline, true)
-  assert.equal(readCarapaceStatus({ root: noYoloRoot, inline: true }).gate.inline, true)
+  assert.equal(readCarapaceStatus({ root: noYoloRoot, inline: false }).gate.inline, false)
 
   const afterNowRoot = tempRepo()
   initGitRepo(afterNowRoot)
@@ -2920,4 +2961,256 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
 
   const validCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
   assert.equal(validCheck.status, 0, validCheck.stderr)
+})
+
+test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPrompt, and workflow precedence (REQ-TL-1..REQ-TL-14)', () => {
+  // Standalone-token boundary and last-flag-wins checks for mode flags (REQ-TL-5, REQ-TL-13)
+  assert.equal(parseYoloFlag('run TL-1 --yolo'), true)
+  assert.equal(parseYoloFlag('run TL-1 --discuss'), false)
+  assert.equal(parseYoloFlag('run TL-1 --no-yolo'), false)
+  assert.equal(parseYoloFlag('run TL-1 --yolo --discuss'), false)
+  assert.equal(parseYoloFlag('run TL-1 --discuss --yolo'), true)
+  assert.equal(parseYoloFlag('run TL-1 --discuss-all'), null)
+  assert.equal(parseYoloFlag('run TL-1 --discuss=true'), null)
+
+  assert.equal(parseInlineFlag('run TL-1 --delegate'), false)
+  assert.equal(parseInlineFlag('run TL-1 --inline'), true)
+  assert.equal(parseInlineFlag('run TL-1 --delegate --inline'), true)
+  assert.equal(parseInlineFlag('run TL-1 --inline --delegate'), false)
+  assert.equal(parseInlineFlag('run TL-1 --delegate-all'), null)
+  assert.equal(parseInlineFlag('run TL-1 --delegate=true'), null)
+
+  const root = tempRepo()
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify(
+      {
+        schema: 2,
+        canonical: 'docs/execution-plan.md',
+        completionProofs: { directory: 'docs/execution-proofs' },
+        requiredGlobs: ['docs/**/*plan*.md'],
+        roles: { design: ['docs/plans/*-design.md', 'docs/*-design.md'] },
+      },
+      null,
+      2,
+    ),
+  )
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '<!-- execution-register:start -->',
+      '`NOW`: `TL-1`',
+      '',
+      '| Order | ID | Kind | State | Work and completion boundary | Source or evidence |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| 1 | `TL-1` | `IMPLEMENTATION` | `NOW` | Build ticket lifecycle. | Plan |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+
+  // 1. No plan doc yet -> nextPrompt is /carapace plan TL-1; execute & verify TL-1 blocked; bare verify clean (REQ-TL-1, REQ-TL-4, REQ-TL-10)
+  const noPlanMenu = readCarapaceStatus({ root })
+  assert.equal(noPlanMenu.nextPrompt, '/carapace plan TL-1')
+  assert.equal(noPlanMenu.ticketPlan.phase, null)
+
+  const bareVerify = readCarapaceStatus({ root, prompt: 'verify' })
+  assert.deepEqual(bareVerify.action, { kind: 'verify-repo', taskId: null })
+  assert.equal(bareVerify.preflight.hasConflict, false)
+
+  const planAction = readCarapaceStatus({ root, prompt: 'plan TL-1' })
+  assert.deepEqual(planAction.action, { kind: 'plan', taskId: 'TL-1' })
+  assert.equal(planAction.preflight.hasConflict, false)
+
+  const legacyLockRoutesToPlan = readCarapaceStatus({ root, prompt: 'lock in the requirements for TL-1' })
+  assert.deepEqual(legacyLockRoutesToPlan.action, { kind: 'plan', taskId: 'TL-1' })
+
+  const execNoPlan = readCarapaceStatus({ root, prompt: 'execute TL-1' })
+  assert.deepEqual(execNoPlan.action, { kind: 'execute', taskId: 'TL-1' })
+  assert.equal(execNoPlan.preflight.hasConflict, true)
+  assert.equal(execNoPlan.preflight.conflicts[0].kind, 'execute-phase-not-approved')
+  assert.equal(execNoPlan.preflight.conflicts[0].options[0].command, '/carapace plan TL-1')
+
+  const verifyNoPlan = readCarapaceStatus({ root, prompt: 'verify TL-1' })
+  assert.deepEqual(verifyNoPlan.action, { kind: 'verify', taskId: 'TL-1' })
+  assert.equal(verifyNoPlan.preflight.hasConflict, true)
+  assert.equal(verifyNoPlan.preflight.conflicts[0].kind, 'verify-phase-not-executed')
+  assert.equal(verifyNoPlan.preflight.conflicts[0].options[0].command, '/carapace plan TL-1')
+
+  // 2. Plan in Phase: planned with a bad decision (missing Recommended) -> still not LOCKED, execute blocked, decision issue reported (REQ-TL-2, REQ-TL-3)
+  write(
+    root,
+    'docs/plans/TL-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      '# TL-1 Plan',
+      '',
+      'Phase: planned',
+      'Revision: 1',
+      'Approval: pending',
+      '',
+      'This is the authority for `TL-1`.',
+      '',
+      '## Frozen requirements',
+      '### REQ-TL1-1 — Feature works',
+      '',
+      '## Decisions',
+      '### D1. Storage choice',
+      '1. Option A: fast',
+      '2. Option B: durable',
+      '',
+      '## Discoveries',
+      'None yet.',
+    ].join('\n'),
+  )
+  const plannedStatus = readCarapaceStatus({ root, prompt: 'plan TL-1' })
+  assert.equal(plannedStatus.ticketPlan.phase, 'planned')
+  assert.equal(plannedStatus.ticketPlan.revision, 1)
+  assert.equal(plannedStatus.requirements.status, 'MISSING')
+  assert.equal(plannedStatus.nextPrompt, '/carapace plan TL-1')
+  assert.equal(plannedStatus.ticketPlan.decisions.issues.length, 1)
+  assert.ok(plannedStatus.preflight.warnings.some((w) => w.kind === 'plan-decision-recommendation'))
+  assert.equal(readCarapaceStatus({ root, prompt: 'execute TL-1' }).preflight.conflicts[0].kind, 'execute-phase-not-approved')
+
+  // 3. Plan approved -> LOCKED, nextPrompt is /carapace execute TL-1, execute allowed, verify TL-1 still blocked (REQ-TL-2, REQ-TL-4, REQ-TL-10)
+  write(
+    root,
+    'docs/plans/TL-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      '# TL-1 Plan',
+      '',
+      'Phase: approved',
+      'Revision: 1',
+      'Approval: maintainer (2026-12-06)',
+      '',
+      'This is the authority for `TL-1`.',
+      '',
+      '## Frozen requirements',
+      '### REQ-TL1-1 — Feature works',
+      '',
+      '## Decisions',
+      '### D1. Storage choice',
+      '1. Option A (Recommended): simplest fit',
+      '2. Option B: heavier',
+      '',
+      '## Discoveries',
+      'None yet.',
+    ].join('\n'),
+  )
+  const approvedStatus = readCarapaceStatus({ root, prompt: 'execute TL-1' })
+  assert.equal(approvedStatus.ticketPlan.phase, 'approved')
+  assert.equal(approvedStatus.requirements.status, 'LOCKED')
+  assert.equal(approvedStatus.requirements.lockedAt, '2026-12-06')
+  assert.equal(approvedStatus.ticketPlan.decisions.issues.length, 0)
+  assert.equal(approvedStatus.nextPrompt, '/carapace execute TL-1')
+  assert.equal(approvedStatus.preflight.hasConflict, false)
+
+  const verifyTooEarly = readCarapaceStatus({ root, prompt: 'verify TL-1' })
+  assert.equal(verifyTooEarly.preflight.hasConflict, true)
+  assert.equal(verifyTooEarly.preflight.conflicts[0].kind, 'verify-phase-not-executed')
+  assert.equal(verifyTooEarly.preflight.conflicts[0].options[0].command, '/carapace execute TL-1')
+
+  // 4. Plan executed with an unclassified/open discovery -> verify TL-1 blocked by unresolved-discoveries; execute rework allowed on open gap (REQ-TL-4, REQ-TL-14)
+  write(
+    root,
+    'docs/plans/TL-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      '# TL-1 Plan',
+      '',
+      'Phase: executed',
+      'Revision: 2',
+      'Approval: yolo (2026-12-06)',
+      '',
+      'This is the authority for `TL-1`.',
+      '',
+      '## Frozen requirements',
+      '### REQ-TL1-1 — Feature works',
+      '',
+      '## Discoveries',
+      '- [gap] (open) Missing edge-case test for empty input',
+      '- Something odd noticed during run',
+    ].join('\n'),
+  )
+  const executedWithGaps = readCarapaceStatus({ root, prompt: 'verify TL-1' })
+  assert.equal(executedWithGaps.ticketPlan.phase, 'executed')
+  assert.equal(executedWithGaps.ticketPlan.revision, 2)
+  assert.equal(executedWithGaps.nextPrompt, '/carapace verify TL-1')
+  assert.equal(executedWithGaps.ticketPlan.discoveries.open, 2)
+  assert.equal(executedWithGaps.ticketPlan.discoveries.unclassified, 1)
+  assert.equal(executedWithGaps.preflight.hasConflict, true)
+  assert.equal(executedWithGaps.preflight.conflicts[0].kind, 'unresolved-discoveries')
+
+  // Execute rework is allowed when open verify gaps exist
+  assert.equal(readCarapaceStatus({ root, prompt: 'execute TL-1' }).preflight.hasConflict, false)
+
+  // 5. All discoveries classified and resolved -> verify TL-1 allowed, execute blocked (REQ-TL-4, REQ-TL-14)
+  write(
+    root,
+    'docs/plans/TL-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      '# TL-1 Plan',
+      '',
+      'Phase: executed',
+      'Revision: 2',
+      'Approval: yolo (2026-12-06)',
+      '',
+      'This is the authority for `TL-1`.',
+      '',
+      '## Frozen requirements',
+      '### REQ-TL1-1 — Feature works',
+      '',
+      '## Discoveries',
+      '- [gap] (resolved) Added edge-case test for empty input',
+      '- [follow-up] (queued: TL-2) Add caching later',
+    ].join('\n'),
+  )
+  const verifyReady = readCarapaceStatus({ root, prompt: 'verify TL-1' })
+  assert.equal(verifyReady.preflight.hasConflict, false)
+  assert.equal(verifyReady.ticketPlan.discoveries.open, 0)
+  assert.equal(verifyReady.ticketPlan.discoveries.unclassified, 0)
+  assert.equal(readCarapaceStatus({ root, prompt: 'execute TL-1' }).preflight.conflicts[0].kind, 'execute-phase-not-approved')
+
+  // 6. Workflow config precedence: flag > config > default (REQ-TL-5, REQ-TL-8, REQ-TL-13, REQ-TL-14)
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify(
+      {
+        schema: 2,
+        canonical: 'docs/execution-plan.md',
+        completionProofs: { directory: 'docs/execution-proofs' },
+        requiredGlobs: ['docs/**/*plan*.md'],
+        roles: { design: ['docs/plans/*-design.md', 'docs/*-design.md'] },
+        workflow: {
+          yolo: true,
+          inline: false,
+          maxVerifyRetries: 2,
+          maxRethinks: 3,
+        },
+      },
+      null,
+      2,
+    ),
+  )
+  const fromConfig = readCarapaceStatus({ root, prompt: 'verify TL-1' })
+  assert.equal(fromConfig.gate.yolo, true)
+  assert.equal(fromConfig.gate.yoloSource, 'config')
+  assert.equal(fromConfig.gate.inline, false)
+  assert.equal(fromConfig.gate.inlineSource, 'config')
+  assert.equal(fromConfig.gate.maxVerifyRetries, 2)
+  assert.equal(fromConfig.gate.maxRethinks, 3)
+
+  const flagOverridesConfig = readCarapaceStatus({ root, prompt: 'verify TL-1 --discuss --inline' })
+  assert.equal(flagOverridesConfig.gate.yolo, false)
+  assert.equal(flagOverridesConfig.gate.yoloSource, 'flag')
+  assert.equal(flagOverridesConfig.gate.inline, true)
+  assert.equal(flagOverridesConfig.gate.inlineSource, 'flag')
+
+  const aliasMatchesDiscuss = readCarapaceStatus({ root, prompt: 'verify TL-1 --no-yolo --inline' })
+  assert.deepEqual(aliasMatchesDiscuss.gate, flagOverridesConfig.gate)
 })

@@ -19,5 +19,6 @@ Use when the user asks to decide or record verdicts on open `app-slop-audit` fin
      - Next: Disjoint screen/module fix steps (sliced by screen or module so each step owns a clear list of files and names the exact finding IDs `F...` it closes);
      - Final: End-to-end verification / `--complete` gate.
    - Insert these rows directly into the bounded canonical register (`<!-- execution-register:start/end -->` in the file named by `.execution-plan-integrity.json` `canonical`) with the first executable row as `NOW` (if no earlier task is currently `NOW`) and the rest as `QUEUED`. **Never** write them into a separate table outside `<!-- execution-register:start/end -->`.
-3. Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check`, and set `nextPrompt` to `/carapace run <NOW-ID>`.
+   - **Generated plans (`REQ-TL-9`)**: because each accepted audit finding already defines its `doneWhen` condition, an audit fix step gets its plan document generated automatically from the accepted verdict (`Phase: approved`, `Approval: verdict (YYYY-MM-DD)`) and proceeds directly to `execute` -> `verify` without a second approval. Never skip `verify`.
+3. Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check`, and set `nextPrompt` to the recommended command from `status.mjs --json`.
 

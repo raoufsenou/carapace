@@ -1,8 +1,10 @@
-# Locking requirements and adding tickets
+# Locking requirements (folded into `/carapace plan <ID>`)
 
 > This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
-Use this workflow when the maintainer says to lock in the requirements and add the necessary tickets to the plan. It is a maintainer decision, so it **always stops for review — even in yolo mode**. Yolo only affects whether a run waits for approval of an already-locked brief; it never authorizes changing requirements or product priority.
+Requirements locking is now part of **`references/plan.md`** (`/carapace plan <ID>`): approving a ticket's plan document is what locks its requirements. The older phrasing `/carapace lock in the requirements for <ID>` still routes directly to `/carapace plan <ID>`.
+
+In discuss mode (`gate.yolo === false`, the default), `plan <ID>` always stops for the maintainer to review decisions one at a time. In yolo mode (`gate.yolo === true`), the plan — including any dated amendment to previously locked requirements — is auto-approved and attributed to yolo so the maintainer can review every yolo decision afterward.
 
 ## 1. Research before drafting
 

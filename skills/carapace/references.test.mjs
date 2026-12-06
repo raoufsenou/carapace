@@ -17,7 +17,7 @@ const skill = readFileSync(join(here, 'SKILL.md'), 'utf8')
 
 test('every workflow reference in SKILL.md resolves one level deep', () => {
   const refs = [...skill.matchAll(/`references\/([\w.-]+\.md)`/g)].map((match) => match[1])
-  for (const expected of ['setup.md', 'audit.md', 'decide.md', 'run.md', 'requirements.md', 'capabilities.md', 'agents.md']) {
+  for (const expected of ['setup.md', 'audit.md', 'decide.md', 'plan.md', 'execute.md', 'verify.md', 'run.md', 'requirements.md', 'capabilities.md', 'agents.md']) {
     assert.ok(refs.includes(expected), `SKILL.md must point to references/${expected}`)
   }
   for (const ref of refs) {
@@ -100,21 +100,29 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce config-driven effort, D-
   assert.doesNotMatch(skill, /Always use `pnpm`/i, 'SKILL.md must not hardcode Always use `pnpm`')
 })
 
-test('playbooks, installer docs, and status plumbing all define --inline as a no-spawn mode (REQ-INLINE-3)', () => {
+test('playbooks, README, and status plumbing define inline-by-default (--delegate / --inline) and ticket lifecycle (REQ-TL-2, REQ-TL-5..REQ-TL-15)', () => {
   const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
+  const plan = readFileSync(join(here, 'references/plan.md'), 'utf8')
+  const execute = readFileSync(join(here, 'references/execute.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
   const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  const decide = readFileSync(join(here, 'references/decide.md'), 'utf8')
   const audit = readFileSync(join(here, 'references/audit.md'), 'utf8')
   const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
   const configSource = readFileSync(join(here, 'assets/config.mjs'), 'utf8')
   const coreSource = readFileSync(join(here, 'assets/core.mjs'), 'utf8')
   const promptSource = readFileSync(join(here, 'assets/prompt.mjs'), 'utf8')
-  const statusSource = readFileSync(join(here, 'assets/status.mjs'), 'utf8')
 
   assert.ok(configSource.includes("if (flag === '--inline')"), 'config.mjs must parse --inline')
-  assert.ok(configSource.includes('[--inline]'), 'status.mjs usage must advertise --inline')
-  assert.ok(coreSource.includes('gate = { yolo, inline:'), 'core.mjs must expose gate.inline')
-  assert.ok(promptSource.includes('export function hasInlineFlag'), 'prompt.mjs must detect inline in prompt text')
-  assert.ok(statusSource.includes('inline: plan.inline ?? false'), 'status.mjs must pass the parsed flag through')
+  assert.ok(configSource.includes("if (flag === '--delegate')"), 'config.mjs must parse --delegate')
+  assert.ok(configSource.includes("flag === '--discuss'"), 'config.mjs must parse --discuss')
+  assert.ok(configSource.includes('[--yolo] [--discuss] [--inline] [--delegate]'), 'status.mjs usage must advertise the four mode flags')
+  assert.equal(configSource.includes('[--no-yolo]'), false, 'status.mjs usage must not advertise --no-yolo (REQ-TL-5)')
+  assert.ok(coreSource.includes('inlineSource:'), 'core.mjs must expose gate.inline and gate.inlineSource')
+  assert.ok(coreSource.includes('yoloSource:'), 'core.mjs must expose gate.yolo and gate.yoloSource')
+  assert.ok(promptSource.includes('export function parseInlineFlag'), 'prompt.mjs must parse inline/delegate flags in prompt text')
+  assert.ok(promptSource.includes('export function parseYoloFlag'), 'prompt.mjs must parse yolo/discuss flags in prompt text')
+  assert.ok(promptSource.includes('export function parsePromptAction'), 'prompt.mjs must parse plan/execute/verify actions')
 
   for (const [label, doc] of [
     ['SKILL.md', skill],
@@ -124,12 +132,58 @@ test('playbooks, installer docs, and status plumbing all define --inline as a no
     ['README.md', readme],
   ]) {
     assert.ok(doc.includes('--inline'), `${label} must document --inline`)
+    assert.ok(doc.includes('--delegate'), `${label} must document --delegate`)
     assert.match(doc, /gate\.inline|no subagents/i, `${label} must explain how inline mode is selected`)
+    assert.equal(doc.includes('--no-yolo'), false, `${label} must show --discuss, not --no-yolo (REQ-TL-5)`)
   }
   assert.ok(skill.includes('`carapace-*` agent'), 'SKILL.md must say inline spawns no carapace agent')
-  assert.match(skill, /Inline execution \(`--inline`\)/)
+  assert.match(skill, /Inline execution \(`--inline` default; `--delegate` to opt in\)/)
   assert.match(run, /Inline variant/)
   assert.match(audit, /Inline variant/)
   assert.match(agents, /Inline mode bypasses this contract/)
-  assert.match(readme, /Inline execution \(no subagents\)/)
+  assert.match(readme, /Inline execution \(default; `--delegate` to opt in\)/)
+
+  // REQ-TL-2, REQ-TL-6, REQ-TL-14, REQ-TL-15 in plan.md
+  assert.match(plan, /\(Recommended\)/)
+  assert.match(plan, /exactly one/i)
+  assert.match(plan, /Phase: planned/)
+  assert.match(plan, /Revision: 1/)
+  assert.match(plan, /Approval: pending/)
+  assert.match(plan, /## Assumptions/)
+  assert.match(plan, /## Result criteria/)
+  assert.match(plan, /## Discoveries/)
+  assert.match(plan, /auto-approve.*no exception/i)
+  assert.match(plan, /never reopen/i)
+
+  // REQ-TL-7, REQ-TL-14, REQ-TL-15 in execute.md
+  assert.match(execute, /spike-first/i)
+  assert.match(execute, /deviation/i)
+  assert.match(execute, /two-question rule/i)
+  for (const cls of ['gap', 'deviation', 'amendment', 'follow-up', 'rethink']) {
+    assert.ok(execute.includes(`\`${cls}\``), `execute.md must document discovery class ${cls}`)
+  }
+  assert.match(execute, /Phase: executed/)
+  assert.match(execute, /never.*writes the closure proof|never.*marks.*DONE/i)
+
+  // REQ-TL-8, REQ-TL-14, REQ-TL-15 in verify.md
+  assert.match(verify, /different `carapace-\*` worker/i)
+  assert.match(verify, /self-verified \(inline\)/)
+  assert.match(verify, /Result criteria/)
+  assert.match(verify, /unclassified.*unresolved|unresolved.*unclassified/i)
+  assert.match(verify, /workflow\.maxVerifyRetries/)
+  assert.match(verify, /workflow\.maxRethinks/)
+  assert.match(verify, /Phase: verified/)
+
+  // REQ-TL-9 in run.md and decide.md
+  assert.match(run, /never skip verify/i)
+  assert.match(decide, /Approval: verdict/i)
+  assert.match(decide, /Never skip `verify`/)
+
+  // REQ-TL-11 in README.md
+  assert.match(readme, /\/carapace plan <ID>/)
+  assert.match(readme, /\/carapace execute <ID>/)
+  assert.match(readme, /\/carapace verify <ID>/)
+  assert.match(readme, /workflow\.yolo|"yolo": false/)
+  assert.match(readme, /maxVerifyRetries/)
+  assert.match(readme, /maxRethinks/)
 })

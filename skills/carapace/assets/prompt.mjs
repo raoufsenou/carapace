@@ -224,15 +224,69 @@ function buildStageAndOptions(status) {
         ],
       }
     }
+    const phase = status.ticketPlan?.phase ?? null
+    const isLockedLegacy = phase === null && status.requirements?.status === 'LOCKED'
+    if (phase === 'executed') {
+      return {
+        stage: 'run',
+        recommendedNextPrompt: `/carapace verify ${now}`,
+        options: [
+          {
+            id: 'verify-now',
+            label: `Verify ${now} against its plan and close the ticket (Recommended)`,
+            recommended: true,
+            command: `/carapace verify ${now}`,
+          },
+          {
+            id: 'execute-now',
+            label: `Re-execute ${now} if verification gaps remain`,
+            recommended: false,
+            command: `/carapace execute ${now}`,
+          },
+          {
+            id: 'audit',
+            label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
+            recommended: false,
+            command: '/carapace audit',
+          },
+        ],
+      }
+    }
+    if (phase === 'approved' || isLockedLegacy) {
+      return {
+        stage: 'run',
+        recommendedNextPrompt: `/carapace execute ${now}`,
+        options: [
+          {
+            id: 'execute-now',
+            label: `Execute ${now} against its approved plan: ${summary} (Recommended)`,
+            recommended: true,
+            command: `/carapace execute ${now}`,
+          },
+          {
+            id: 'plan-now',
+            label: `Revise the plan for ${now}`,
+            recommended: false,
+            command: `/carapace plan ${now}`,
+          },
+          {
+            id: 'audit',
+            label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
+            recommended: false,
+            command: '/carapace audit',
+          },
+        ],
+      }
+    }
     return {
       stage: 'run',
-      recommendedNextPrompt: `/carapace run ${now}`,
+      recommendedNextPrompt: `/carapace plan ${now}`,
       options: [
         {
-          id: 'run-now',
-          label: `Run current step ${now}: ${summary} (Recommended)`,
+          id: 'plan-now',
+          label: `${phase === 'planned' ? 'Review and approve plan for' : 'Plan'} ${now}: ${summary} (Recommended)`,
           recommended: true,
-          command: `/carapace run ${now}`,
+          command: `/carapace plan ${now}`,
         },
         {
           id: 'audit',
@@ -354,12 +408,37 @@ function buildStageAndOptions(status) {
   }
 }
 
-// `--inline` is an execution-mode flag, not part of the request. It may arrive as its own argv
-// item or embedded in the `--prompt` text the skill builds from `$ARGUMENTS`.
-const INLINE_FLAG_RE = /(?<=^|\s)--inline(?=\s|$)/i
+// Mode flags (`--yolo`, `--discuss`, `--no-yolo` alias, `--inline`, `--delegate`) are
+// execution-mode instructions, not part of the request text. Each must appear as a
+// standalone token; when both flags of a pair appear, the last one wins.
+const YOLO_FLAGS_RE = /(?<=^|\s)(--yolo|--discuss|--no-yolo)(?=\s|$)/gi
+const INLINE_FLAGS_RE = /(?<=^|\s)(--inline|--delegate)(?=\s|$)/gi
+const ALL_MODE_FLAGS_RE = /(?<=^|\s)(?:--yolo|--discuss|--no-yolo|--inline|--delegate)(?=\s|$)/gi
+
+export function parseYoloFlag(text) {
+  if (typeof text !== 'string' || !text) return null
+  let value = null
+  for (const match of text.matchAll(YOLO_FLAGS_RE)) {
+    value = match[1].toLowerCase() === '--yolo'
+  }
+  return value
+}
+
+export function parseInlineFlag(text) {
+  if (typeof text !== 'string' || !text) return null
+  let value = null
+  for (const match of text.matchAll(INLINE_FLAGS_RE)) {
+    value = match[1].toLowerCase() === '--inline'
+  }
+  return value
+}
 
 export function hasInlineFlag(text) {
-  return typeof text === 'string' && INLINE_FLAG_RE.test(text)
+  return parseInlineFlag(text) === true
+}
+
+function stripModeFlags(text) {
+  return text.replace(ALL_MODE_FLAGS_RE, ' ').replace(/\s+/g, ' ').trim()
 }
 
 const RESERVED_NOW_VALUES = new Set(['IDLE', 'NONE', 'SETUP'])
@@ -419,23 +498,94 @@ function isBareTaskIdPrompt(command, knownIdSetUpper) {
   return tokens.length > 0 && !expectId
 }
 
+function extractFirstTaskIdFromCommand(cleanCommand, status) {
+  const knownIds = []
+  const knownByUpper = new Map()
+  for (const row of [...(status?.rows ?? []), ...(status?.unorderedRows ?? [])]) {
+    if (typeof row?.id !== 'string' || !row.id) continue
+    const upper = row.id.toUpperCase()
+    if (RESERVED_NOW_VALUES.has(upper) || knownByUpper.has(upper)) continue
+    knownByUpper.set(upper, row.id)
+    knownIds.push(row.id)
+  }
+  const hits = []
+  for (const id of knownIds) {
+    const match = new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, 'i').exec(cleanCommand)
+    if (match) hits.push({ id, index: match.index })
+  }
+  if (hits.length > 0) {
+    hits.sort((a, b) => a.index - b.index)
+    return hits[0].id
+  }
+  const afterVerb = /^(?:plan|execute|verify|run|lock\s+in\s+(?:the\s+)?requirements?\s+(?:for\s+)?)\s+([^\s,;]+)/i.exec(cleanCommand)
+  if (afterVerb) {
+    const token = afterVerb[1].replace(/^`([^`]+)`$/, '$1').replace(/\.+$/, '')
+    if (isFallbackTaskId(token)) return token
+  }
+  return null
+}
+
+export function parsePromptAction(rawPrompt, status = {}) {
+  const text = (rawPrompt ?? '').trim()
+  if (!text) return { kind: 'menu', taskId: null }
+  const stripped = text.replace(/^\/carapace(?::carapace)?(?:\s+|$)/i, '').trim()
+  if (!stripped) return { kind: 'menu', taskId: null }
+  const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
+  const cleanCommand = stripModeFlags(commandText)
+  if (!cleanCommand) return { kind: 'menu', taskId: null }
+
+  const knownIdSetUpper = new Set()
+  for (const row of [...(status?.rows ?? []), ...(status?.unorderedRows ?? [])]) {
+    if (typeof row?.id !== 'string' || !row.id) continue
+    const upper = row.id.toUpperCase()
+    if (!RESERVED_NOW_VALUES.has(upper)) knownIdSetUpper.add(upper)
+  }
+  const matchedId = extractFirstTaskIdFromCommand(cleanCommand, status)
+  const fallbackNow = hasRunnableNow(status?.now) ? status.now : null
+
+  if (/^(?:plan|lock\b.*\brequirements?)\b/i.test(cleanCommand)) {
+    return { kind: 'plan', taskId: matchedId }
+  }
+  if (/^execute\b/i.test(cleanCommand)) {
+    return { kind: 'execute', taskId: matchedId ?? fallbackNow }
+  }
+  if (/^verify\b/i.test(cleanCommand)) {
+    if (matchedId) return { kind: 'verify', taskId: matchedId }
+    return { kind: 'verify-repo', taskId: null }
+  }
+  if (/^(?:status|check)\b/i.test(cleanCommand)) {
+    return { kind: 'verify-repo', taskId: null }
+  }
+  if (/^run\b/i.test(cleanCommand) || isBareTaskIdPrompt(cleanCommand, knownIdSetUpper)) {
+    return { kind: 'run', taskId: matchedId ?? fallbackNow }
+  }
+  if (/^(?:setup|init|initialize|migrate)\b/i.test(cleanCommand)) {
+    return { kind: 'setup', taskId: null }
+  }
+  if (/^(?:audit|re-?audit|reconcile|report)\b/i.test(cleanCommand)) {
+    return { kind: 'audit', taskId: null }
+  }
+  if (/^(?:decide|verdicts?)\b/i.test(cleanCommand)) {
+    return { kind: 'decide', taskId: null }
+  }
+  return { kind: 'prompt', taskId: matchedId }
+}
+
 export function evaluatePromptConflicts(status, rawPrompt) {
   const text = (rawPrompt ?? '').trim()
   if (!text) return { hasConflict: false, conflicts: [], warnings: [] }
   const stripped = text.replace(/^\/carapace(?::carapace)?(?:\s+|$)/i, '').trim()
   if (!stripped) return { hasConflict: false, conflicts: [], warnings: [] }
   const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
-  const cleanCommand = commandText
-    .replace(/(?<=^|\s)(?:--(?:no-)?yolo|--inline)(?=\s|$)/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const cleanCommand = stripModeFlags(commandText)
   if (!cleanCommand) return { hasConflict: false, conflicts: [], warnings: [] }
 
   const conflicts = []
   const warnings = []
+  const action = parsePromptAction(rawPrompt, status)
   const isSetup = /^(?:setup|init|initialize|migrate)\b/i.test(cleanCommand)
   const isVerifyOnly =
-    /^(?:verify|status|check)\b/i.test(cleanCommand) &&
+    action.kind === 'verify-repo' &&
     !/\b(?:run|execute|apply|fix|implement|build|add|refactor|create|update|change|remove|delete)\b/i.test(cleanCommand)
   if (isVerifyOnly) return { hasConflict: false, conflicts: [], warnings: [] }
 
@@ -866,11 +1016,155 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     : hasRunnableNow(status.now)
       ? status.now
       : null
-  const isLockOrPreempt = /^(?:lock|preempt)\b/i.test(cleanCommand)
+  const planTask = action.taskId ?? reqTask
+  const ticketPlan = status.ticketPlan
+
+  if (
+    ticketPlan &&
+    ticketPlan.decisions?.issues?.length > 0 &&
+    ['plan', 'execute', 'verify', 'run'].includes(action.kind)
+  ) {
+    warnings.push({
+      kind: 'plan-decision-recommendation',
+      message: `${ticketPlan.path ?? planTask} has decision recommendation issue(s): ${ticketPlan.decisions.issues.map((i) => i.message).join(' ')}`,
+    })
+  }
+
+  if (action.kind === 'execute' && planTask && !noActiveNowTask) {
+    const phase = ticketPlan?.phase ?? null
+    const legacyLocked = phase === null && status.requirements?.status === 'LOCKED'
+    const canExecute =
+      phase === 'approved' ||
+      (phase === 'executed' && ticketPlan?.hasOpenVerifyGaps === true) ||
+      legacyLocked
+    if (!canExecute) {
+      const options =
+        phase === 'executed'
+          ? [
+              {
+                id: 'verify-ticket',
+                label: `Verify ${planTask} against its plan and close the ticket (Recommended)`,
+                recommended: true,
+                command: `/carapace verify ${planTask}`,
+              },
+              {
+                id: 'replan-ticket',
+                label: `Revise the plan for ${planTask}`,
+                recommended: false,
+                command: `/carapace plan ${planTask}`,
+              },
+            ]
+          : [
+              {
+                id: 'plan-ticket',
+                label: `Plan and approve ${planTask} before executing (Recommended)`,
+                recommended: true,
+                command: `/carapace plan ${planTask}`,
+              },
+              {
+                id: 'inspect-plan',
+                label: 'Inspect repository status and current plan documents',
+                recommended: false,
+                command: '/carapace verify',
+              },
+            ]
+      conflicts.push({
+        kind: 'execute-phase-not-approved',
+        message: `${planTask} cannot be executed because its plan phase is ${phase ?? 'missing'} (expected 'approved' or 'executed' with open verify gaps).`,
+        options,
+      })
+    }
+  }
+
+  if (action.kind === 'verify' && planTask && !noActiveNowTask) {
+    const phase = ticketPlan?.phase ?? null
+    const legacyLocked = phase === null && status.requirements?.status === 'LOCKED'
+    if (phase !== 'executed') {
+      const options =
+        phase === 'approved' || legacyLocked
+          ? [
+              {
+                id: 'execute-first',
+                label: `Execute ${planTask} against its approved plan before verifying (Recommended)`,
+                recommended: true,
+                command: `/carapace execute ${planTask}`,
+              },
+              {
+                id: 'verify-repo',
+                label: 'Run read-only repository-wide checks instead',
+                recommended: false,
+                command: '/carapace verify',
+              },
+            ]
+          : phase === 'verified'
+            ? [
+                {
+                  id: 'verify-repo',
+                  label: 'Run read-only repository-wide checks (Recommended)',
+                  recommended: true,
+                  command: '/carapace verify',
+                },
+                {
+                  id: 'open-menu',
+                  label: 'Open the Carapace status menu',
+                  recommended: false,
+                  command: '/carapace',
+                },
+              ]
+            : [
+                {
+                  id: 'plan-first',
+                  label: `Plan and approve ${planTask} first (Recommended)`,
+                  recommended: true,
+                  command: `/carapace plan ${planTask}`,
+                },
+                {
+                  id: 'verify-repo',
+                  label: 'Run read-only repository-wide checks instead',
+                  recommended: false,
+                  command: '/carapace verify',
+                },
+              ]
+      conflicts.push({
+        kind: 'verify-phase-not-executed',
+        message: `${planTask} cannot be verified because its plan phase is ${phase ?? 'missing'} (expected 'executed').`,
+        options,
+      })
+    } else if (
+      (ticketPlan?.discoveries?.unclassified ?? 0) > 0 ||
+      (ticketPlan?.discoveries?.open ?? 0) > 0
+    ) {
+      const parts = []
+      if (ticketPlan.discoveries.unclassified > 0) parts.push(`${ticketPlan.discoveries.unclassified} unclassified`)
+      if (ticketPlan.discoveries.open > 0) parts.push(`${ticketPlan.discoveries.open} unresolved`)
+      conflicts.push({
+        kind: 'unresolved-discoveries',
+        message: `${planTask} cannot pass verify while ${ticketPlan.path ?? 'its plan'} has ${parts.join(' and ')} discovery entry(ies) in Discoveries.`,
+        options: [
+          {
+            id: 'resolve-discoveries',
+            label: `Classify and resolve open discoveries for ${planTask} in execute first (Recommended)`,
+            recommended: true,
+            command: `/carapace execute ${planTask}`,
+          },
+          {
+            id: 'replan-discoveries',
+            label: `Re-plan ${planTask} if a discovery requires an amendment or rethink`,
+            recommended: false,
+            command: `/carapace plan ${planTask}`,
+          },
+        ],
+      })
+    }
+  }
+
+  const isLockOrPreempt = /^(?:lock|preempt|plan)\b/i.test(cleanCommand)
   const asksRunTask =
     !isLockOrPreempt &&
-    (/^(?:run|execute)\b/i.test(cleanCommand) ||
-      (mentionsKnownTask && /(?<![A-Za-z0-9_-])(?:run|execute)(?![A-Za-z0-9_-])/i.test(cleanCommand)) ||
+    action.kind !== 'execute' &&
+    action.kind !== 'verify' &&
+    (/^(?:run)\b/i.test(cleanCommand) ||
+      (mentionsKnownTask && /(?<![A-Za-z0-9_-])(?:run)(?![A-Za-z0-9_-])/i.test(cleanCommand)) ||
       isBareTaskIdPrompt(cleanCommand, knownIdSetUpper))
   if (reqTask && !noActiveNowTask && asksRunTask && status.requirements && status.requirements.status !== 'LOCKED') {
     const entry = {
@@ -878,10 +1172,10 @@ export function evaluatePromptConflicts(status, rawPrompt) {
       message: `${reqTask} has no locked requirements authority (status: ${status.requirements.status}). ${status.requirements.note ?? ''}`,
       options: [
         {
-          id: 'lock-requirements',
-          label: `Lock in the requirements for ${reqTask} and add the necessary tickets first (Recommended)`,
+          id: 'plan-requirements',
+          label: `Plan and approve ${reqTask} (locks its requirements) first (Recommended)`,
           recommended: true,
-          command: `/carapace lock in the requirements for ${reqTask}`,
+          command: `/carapace plan ${reqTask}`,
         },
         {
           id: 'inspect-authority',
@@ -892,7 +1186,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
       ],
     }
     if (status.gate?.yolo === false) conflicts.push(entry)
-    else warnings.push({ ...entry, message: `${entry.message} Yolo will show this as the brief and proceed.` })
+    else warnings.push({ ...entry, message: `${entry.message} Yolo will auto-approve the plan and proceed.` })
   }
 
   const isLifecycleCommand =

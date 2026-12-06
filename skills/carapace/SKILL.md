@@ -32,7 +32,7 @@ Task from the user: $ARGUMENTS
    - Never read, print, hash, or inspect `.env*`, `.npmrc`, or secret values. When preparing a worktree that needs ignored local env files, copy them with `cp` without reading or printing their contents.
    - Kill any dev server, watcher, or background process you started the moment its check returns.
 4. **Worker and advisor availability**:
-   - Subagents must exist: `carapace-advisor` (read-only state researcher, fan-out feasibility analyzer, and prompt generator) and the five execution workers `carapace-fable`, `carapace-heavy`, `carapace-careful`, `carapace-medium`, `carapace-light` (namespaced as `carapace:carapace-*` in Claude Code; plain `carapace-*` IDs in OpenCode, Codex, Cursor, and agy). An `--inline` request deliberately uses none of them; see **Inline execution**.
+   - Subagents must exist for delegated runs (`--delegate` or `workflow.inline: false`): `carapace-advisor` (read-only state researcher, fan-out feasibility analyzer, and prompt generator) and the five execution workers `carapace-fable`, `carapace-heavy`, `carapace-careful`, `carapace-medium`, `carapace-light` (namespaced as `carapace:carapace-*` in Claude Code; plain `carapace-*` IDs in OpenCode, Codex, Cursor, and agy). Inline execution (`gate.inline === true`) is the default and deliberately spawns none of them; see **Inline execution**.
 5. **Model inheritance (`D-MODEL-INHERIT`) and config-driven `effort`**:
    - Every `carapace:*` advisor/worker runs on **exactly the orchestrator session's live model** (`default` / `auto` / whatever the maintainer selected). Claude Code agent defs keep `model: inherit`.
    - **Never pass a model override** on a `carapace:*` spawn. In Claude Code, call `Agent` and omit its `model` parameter entirely — never pass `sonnet`, `opus`, `haiku`, `fable`, `inherit`, or any other override, because those pins break inheritance and `inherit` is not even a valid Agent `model` enum value. In OpenCode, call the `subagent` tool (agent ID, `description`, full `prompt`) with no model field: OpenCode subagents inherit the parent session model. In Codex, Cursor, and agy, use the harness's native delegation with no model override; agy's installed `carapace-*` agents are declared as subagents (`subagent: true`, `mainAgent: false`) and inherit the session model when no override is passed.
@@ -62,7 +62,7 @@ The progress bar (`mcp__carapace__progress`), harness checklists, and `status.mj
 Users never need to memorize subcommands or `ui`/`non-ui` taxonomy flags. Always start by running the deterministic state & preflight inspector:
 
 ```bash
-node <carapace-skill-path>/assets/status.mjs --root <repo> --json [--prompt "<$ARGUMENTS>"] [--no-yolo] [--inline]
+node <carapace-skill-path>/assets/status.mjs --root <repo> --json [--prompt "<$ARGUMENTS>"] [--yolo] [--discuss] [--inline] [--delegate]
 ```
 
 ### Form 1: Bare `/carapace` — Interactive Control Menu & Advisor
@@ -75,43 +75,42 @@ When `$ARGUMENTS` is empty (or asks what to do next / asks for a prompt or fan-o
 3. **Stop** and wait for the user's choice (or `Tab` + `Enter` where those suggestions exist). Never mutate files or call `mcp__carapace__progress` (Claude Code only) on a bare `/carapace` call.
 
 ### Form 2: `/carapace <prompt>` — Preflight Conflict Check -> Execute
-When `$ARGUMENTS` contains any instruction (either natural language like `/carapace audit the checkout screens`, `/carapace fix the login timeout`, or a known action like `/carapace run <ID>`, `/carapace decide <app>`, `/carapace setup`):
-1. If `$ARGUMENTS` contains `--no-yolo`, pass that flag through to `status.mjs` and omit it from the text given to `--prompt`. `gate.yolo` in the result tells you which mode applies: true by default, false only for `--no-yolo`.
-2. If the user's request contains `--inline`, **propagate it into this invocation** — as its own argv flag or inside `--prompt`. This matters in agy, where the skill task is the user's message injected verbatim rather than an expanded argument variable: carry the flag from the task text into the `status.mjs` call instead of assuming the bracketed hint alone sets `gate.inline`. `status.mjs` sets `gate.inline: true` and ignores the flag when evaluating `preflight`. The flag is an execution-mode instruction, **not** part of the task text you act on. `gate.inline` is false on every request without it.
-3. Check `preflight` in the output of `node <carapace-skill-path>/assets/status.mjs --root <repo> --json --prompt "<$ARGUMENTS>" [--no-yolo] [--inline]`.
-4. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
+When `$ARGUMENTS` contains any instruction (either natural language like `/carapace audit the checkout screens`, `/carapace fix the login timeout`, or a known action like `/carapace plan <ID>`, `/carapace execute <ID>`, `/carapace verify <ID>`, `/carapace run <ID>`, `/carapace decide <app>`, `/carapace setup`):
+1. **Mode flags (`--yolo`, `--discuss`, `--inline`, `--delegate`)**: propagate any mode flag present in `$ARGUMENTS` into the `status.mjs` call — as its own argv flag or inside `--prompt`. This matters in agy, where the skill task is injected verbatim rather than as an expanded argument variable. `status.mjs` strips mode flags from the task text before evaluating `preflight` and resolves them as **flag > `.execution-plan-integrity.json` `workflow.*` > default**:
+   - **Yolo (`gate.yolo`)**: **off (`false`) by default**. Turn on only via `--yolo` or `workflow.yolo: true`; force off over a configured `true` via `--discuss`. When both appear, the last one wins.
+   - **Inline (`gate.inline`)**: **on (`true`) by default**. Turn delegation on via `--delegate` or `workflow.inline: false`; force inline over a configured `false` via `--inline`. When both appear, the last one wins.
+2. Check `action`, `ticketPlan`, `gate`, and `preflight` in the output of `node <carapace-skill-path>/assets/status.mjs --root <repo> --json --prompt "<$ARGUMENTS>" [--yolo] [--discuss] [--inline] [--delegate]`.
+3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
-   - State the exact conflict from `preflight.conflicts` (e.g. an interrupted step with closure artifacts already on disk, active batch worktrees that must be merged first, unreconciled multi-app audits before per-app verdicts, undecided audit findings before applying fixes, a shared prerequisite step blocking immediate parallel fan-out, or an existing `NOW` task in the register).
+   - State the exact conflict from `preflight.conflicts` (including phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
    - Present the numbered resolution options from `preflight.conflicts[0].options` with **`1. ... (Recommended)`** first, and wait for the user's choice.
-5. **If `preflight.hasConflict` is `false`**:
-   - Route directly to the matching workflow below (`Mode 1: Setup`, `Mode 2A: Audit / Reconcile`, `Mode 2B: Decide Verdicts`, or `Mode 3: Run / Execute`) and execute it. When `gate.inline === true`, apply the **Inline execution** rules below instead of the delegation rules.
-6. **Requirements brief (every run)**: Before any run, read `requirements` from the same JSON and always show a short brief: task ID, each `REQ-…` id with its statement, the source path and lock date, and the non-goals. If `status` is not `LOCKED`, say so plainly in the brief and include `preflight.warnings[n].message` — a missing authority is a warning in yolo mode, not a blocking conflict. Then:
-   - `gate.yolo === true` (default): proceed with the run immediately after showing the brief. Do not ask a question or wait for a reply.
-   - `gate.yolo === false` (`--no-yolo`): a missing authority becomes the `requirements-not-locked` conflict; stop and wait for the maintainer's review. If they propose changes, route to the requirements-locking workflow in `references/requirements.md`; proceed only after they approve the brief.
+4. **If `preflight.hasConflict` is `false`**:
+   - Route directly to the matching workflow below (`setup`, `audit`, `decide`, `plan <ID>`, `execute <ID>`, `verify <ID>`, bare `verify`, or `run <ID>`). When `gate.inline === true` (default), apply **Inline execution** below; when `gate.inline === false` (`--delegate` or `workflow.inline: false`), apply **Delegation mechanics**.
+5. **Requirements brief & approval gate**: Before any `run <ID>` or `execute <ID>`, read `requirements` and `ticketPlan` from the same JSON and show a short brief: task ID, phase/revision, each `REQ-…` id with its statement, source path and lock date, and non-goals.
+   - `gate.yolo === false` (default / `--discuss`): when no approved plan exists (`requirements.status !== "LOCKED"`), stop at the plan phase (`references/plan.md`) and discuss decisions one at a time with the maintainer.
+   - `gate.yolo === true` (`--yolo` or `workflow.yolo: true`): `plan <ID>` auto-approves the plan with no exception (taking every `(Recommended)` option, marking each yolo decision, and recording any amendment to previously locked requirements as a dated amendment attributed to yolo) and `run <ID>` chains `plan -> execute -> verify` in one pass.
 
 ---
 
-### Inline execution (`--inline`)
+### Inline execution (`--inline` default; `--delegate` to opt in)
 
-Append `--inline` to any command that would normally delegate work, for example `/carapace run TICKET-NAME --inline`, `/carapace run A B --inline`, `/carapace audit app1, app2 --inline`, or `/carapace advise --inline`. `status.mjs --json` reports `gate.inline: true` only when the flag was supplied; everything else stays unchanged.
+Inline execution (`gate.inline === true`) is the **default** in every harness; pass `--delegate` (or set `workflow.inline: false` in `.execution-plan-integrity.json`) to delegate to `carapace-*` subagents, and pass `--inline` to force inline over a configured `workflow.inline: false`.
 
-**Invariant:** `--inline` changes **who executes**, not what counts as done. Every preflight conflict, requirements brief, closure proof, checker, verification gate, audit record, and the no-commit-without-authorization rule stays in force. Strip the flag from the task text you act on.
+**Invariant:** inline vs. delegated changes **who executes**, not what counts as done. Every preflight conflict, phase gate, discovery classification rule, requirements brief, closure proof, checker, verification gate, audit record, and the no-commit-without-authorization rule stays in force. Strip mode flags from the task text you act on.
 
 When `gate.inline === true`:
 
 - Spawn **no** `carapace-*` agent at all — neither `carapace-advisor` nor any worker tier; no `Agent`, `subagent`, native harness delegation, or `run_workflow` fan-out. Apply the tier's rules and brief yourself inside the orchestrator context: exact task ID, files/scope, design authority, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), falsification/proofs, and verification commands.
-- `run <ID>`: do the edits yourself and write `<completionProofs.directory>/<ID>.json` yourself. Never instruct a worker to do the work and then report it as yours.
-- `run <ID1> <ID2> …` or an active `Batch:` row: ignore the fan-out verdict; run members **sequentially on the current branch** in the orchestrator context. No worktrees, no `fanout.mjs owns` ownership dance, no per-member branches. Close each member with its own proof and advance `NOW` once, in the same pass.
+- `plan <ID>` / `execute <ID>` / `verify <ID>` / `run <ID>`: perform planning, execution, and verification yourself. During `verify <ID>`, build the verification checklist strictly from the plan document and the actual `git diff` / source files (never from the execution summary) and state `self-verified (inline)` in the report. Write `<completionProofs.directory>/<ID>.json` only in `verify <ID>`.
+- `run <ID1> <ID2> …` or an active `Batch:` row: ignore the fan-out verdict; run each member's `execute` then `verify` **sequentially on the current branch** in the orchestrator context. No worktrees, no `fanout.mjs owns` ownership dance, no per-member branches. Close each member with its own proof and advance `NOW` once, in the same pass.
 - `audit <app1>, <app2>`: audit apps **serially in one context**, with no per-app workers. Build/serve/capture one app at a time and kill each server before starting the next, so there is no CDP contention to isolate. Records, reports, and `check-records.mjs` verification are unchanged.
-- `advise` / `prompt` / fan-out analysis: write the copy-ready orchestration prompt yourself instead of spawning `carapace-advisor`. The Fan-Out Feasibility Verdict is still reported in the menu, but under `--inline` it is informational only.
+- `advise` / `prompt` / fan-out analysis: write the copy-ready orchestration prompt yourself instead of spawning `carapace-advisor`. The Fan-Out Feasibility Verdict is still reported in the menu, but under inline execution it is informational only.
 - `effort` and delegated worker briefs are irrelevant; `agents.packageManager` and `agents.extraRules` still govern your own work. Live progress calls stay as-is — they are a view for the user, not evidence of delegation.
 - Report `no subagents spawned (inline)` in the close summary instead of listing tiers that ran.
 
-Without the flag, delegation remains the default in every harness.
+### Delegation mechanics in every harness (`--delegate` or `workflow.inline: false`)
 
-### Delegation mechanics in every harness
-
-These rules apply on the default delegated path only; `gate.inline === true` overrides them with **Inline execution** above (no spawn at all).
+These rules apply only when `gate.inline === false`; `gate.inline === true` (the default) uses **Inline execution** above (no spawn at all).
 
 - In Claude Code, spawn workers in the **foreground** so review and close happen in the same turn. OpenCode subagents always run in the background: spawn with the `subagent` tool (`agent` ID, `description` = task title, complete `prompt`), keep working, and review the result when the child reports idle. Codex, Cursor, and agy follow their harness's delegation behavior; in agy use native subagent delegation (or a `run_workflow` script for a fan-out batch) and omit any model override.
 - Claude Code `Agent` in the **foreground** (`run_in_background` omitted or `false`, `description` = the task's `title`, `effort` = `agents.tiers.<tier>.effort` from `status.mjs --json`, no `model` parameter); OpenCode uses the `subagent` tool. Never pass a model override in any harness, and inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) into every worker brief across all harnesses (`effort` applies only in Claude Code; Codex, Cursor, OpenCode, and agy ignore `effort`).
@@ -123,8 +122,11 @@ The root playbook, its invariants, entry dispatch, and harness rules always appl
 - `setup` (including state-driven migration and its apply phase) -> `references/setup.md`
 - `audit` (including reconcile and report steps inside the audit lifecycle) -> `references/audit.md`
 - `decide` -> `references/decide.md`
-- `run <ID>` (single task, or a maintainer-directed parallel batch) -> `references/run.md`
-- locking a ticket's requirements and its frozen REQ IDs -> `references/requirements.md`
+- `plan <ID>` (ticket planning, decisions with `(Recommended)` + reason, assumptions, result criteria, and plan revisions; also handles legacy requirements locking) -> `references/plan.md`
+- `execute <ID>` (implementing against an approved plan, spike-first checks, deviations, and discovery classification) -> `references/execute.md`
+- `verify <ID>` (independent or inline-diff verification, `Discoveries` gate, closure proof, and marking `DONE`; bare `verify` stays the repo-wide check) -> `references/verify.md`
+- `run <ID>` (chained `plan -> execute -> verify`, or a maintainer-directed parallel batch) -> `references/run.md`
+- requirements-locking note (folded into `plan <ID>`) -> `references/requirements.md`
 - project type and opted-in capabilities -> `references/capabilities.md`
 - per-tier agent efforts, package manager, and extra worker rules -> `references/agents.md`
 
@@ -133,4 +135,4 @@ The root playbook, its invariants, entry dispatch, and harness rules always appl
 Report concisely to the user:
 1. Which register tasks/batches closed and their proof paths, what verification and checker commands ran and their observed output, the current `NOW` pointer (`<TASK-ID>`, `IDLE`, or `NONE`), and which `carapace-*` tiers ran (or `no subagents spawned (inline)` when `gate.inline === true`).
 2. **Fan-Out Status (always include when ordered tasks remain)**: State in one line whether the immediate next step(s) in the canonical register must run **sequentially** (naming the shared file overlap, e.g. shared shell/layout/router files, and naming which upcoming step ID opens the next parallel fan-out window) or are **fan-out ready now** (naming the disjoint step IDs that can be batched in parallel worktrees). Use `fanoutAnalysis.mode`: `parallel-ready` means `NOW` is itself in the parallel slice; `hybrid` means a shared `NOW` runs on main first; `after-now` means `NOW` is **not** in the parallel slice — say that `prerequisiteId` must close first and that `parallelIds` are ready only afterwards. Never recommend the parallel command as the immediate next step in `after-now` or `hybrid`.
-3. **Next Step**: End with the deterministic `Next → /carapace ...` recommendation from `status.mjs` matching the updated repository state (`/carapace run <NOW-ID>`, `/carapace decide <app>`, `/carapace reconcile shared findings`, `/carapace setup`, or `/carapace` — never `/carapace Execute ...`). In Claude Code, pass it as `nextPrompt` on the **closing** `mcp__carapace__progress` call and omit `nextPrompt` from every other progress call (an omitted value is cleared). In Codex, Cursor, OpenCode, and agy, include the two-line `status.mjs` footer only in a status/next-step answer; do not print it on routine execution turns.
+3. **Next Step**: End with the deterministic `Next → /carapace ...` recommendation from `status.mjs` matching the updated repository state (`/carapace plan <NOW-ID>`, `/carapace execute <NOW-ID>`, `/carapace verify <NOW-ID>`, `/carapace run <NOW-ID>`, `/carapace decide <app>`, `/carapace reconcile shared findings`, `/carapace setup`, or `/carapace` — never `/carapace Execute ...`). In Claude Code, pass it as `nextPrompt` on the **closing** `mcp__carapace__progress` call and omit `nextPrompt` from every other progress call (an omitted value is cleared). In Codex, Cursor, OpenCode, and agy, include the two-line `status.mjs` footer only in a status/next-step answer; do not print it on routine execution turns.

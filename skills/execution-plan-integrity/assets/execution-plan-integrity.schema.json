@@ -120,6 +120,26 @@
           }
         }
       }
+    },
+    "workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "yolo": {
+          "type": "boolean"
+        },
+        "inline": {
+          "type": "boolean"
+        },
+        "maxVerifyRetries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxRethinks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   },
   "if": {

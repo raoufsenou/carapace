@@ -33,6 +33,13 @@ export const DEFAULT_AGENT_EFFORTS = {
   fable: 'max',
 }
 const AGENT_KEYS = ['tiers', 'packageManager', 'extraRules']
+export const WORKFLOW_KEYS = ['yolo', 'inline', 'maxVerifyRetries', 'maxRethinks']
+export const DEFAULT_WORKFLOW = {
+  yolo: false,
+  inline: true,
+  maxVerifyRetries: 1,
+  maxRethinks: 1,
+}
 export const CANONICAL_PLAN_PATH = 'docs/execution-plan.md'
 export const CANONICAL_WORD_LIMIT = 10000
 const LOCAL_IMPLEMENTATION_GLOBS = [
@@ -237,6 +244,34 @@ function readAgents(config) {
   return raw
 }
 
+function readWorkflow(config) {
+  const raw = config.workflow
+  if (raw === undefined) return null
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('workflow must be an object.')
+  }
+  for (const key of Object.keys(raw)) {
+    if (!WORKFLOW_KEYS.includes(key)) throw new Error(`Unknown workflow key: ${key}`)
+  }
+  if (raw.yolo !== undefined && typeof raw.yolo !== 'boolean') {
+    throw new Error('workflow.yolo must be a boolean.')
+  }
+  if (raw.inline !== undefined && typeof raw.inline !== 'boolean') {
+    throw new Error('workflow.inline must be a boolean.')
+  }
+  if (raw.maxVerifyRetries !== undefined) {
+    if (typeof raw.maxVerifyRetries !== 'number' || !Number.isInteger(raw.maxVerifyRetries) || raw.maxVerifyRetries < 0) {
+      throw new Error('workflow.maxVerifyRetries must be a non-negative integer.')
+    }
+  }
+  if (raw.maxRethinks !== undefined) {
+    if (typeof raw.maxRethinks !== 'number' || !Number.isInteger(raw.maxRethinks) || raw.maxRethinks < 0) {
+      throw new Error('workflow.maxRethinks must be a non-negative integer.')
+    }
+  }
+  return raw
+}
+
 export function readExecutionConfig(root, configPath = DEFAULT_CONFIG) {
   const relativeConfig = safeRelativePath(configPath, 'Config path')
   const absolute = join(root, relativeConfig)
@@ -249,6 +284,7 @@ export function readExecutionConfig(root, configPath = DEFAULT_CONFIG) {
   if (config?.schema !== 2) throw new Error('Execution-plan config schema must be 2.')
   const { profile, capabilities } = readCapabilities(config)
   const agents = readAgents(config)
+  const workflow = readWorkflow(config)
   const canonical = safeRelativePath(config.canonical, 'Canonical path')
   if (canonical !== CANONICAL_PLAN_PATH) {
     throw new Error(
@@ -271,7 +307,7 @@ export function readExecutionConfig(root, configPath = DEFAULT_CONFIG) {
     if (!ROLES.has(role)) throw new Error(`Unknown execution role in config: ${role}`)
     roles[role] = stringList(patterns, `roles.${role}`)
   }
-  return { canonical, requiredGlobs, roles, completionProofDirectory, profile, capabilities, agents }
+  return { canonical, requiredGlobs, roles, completionProofDirectory, profile, capabilities, agents, workflow }
 }
 
 function matches(root, patterns) {
