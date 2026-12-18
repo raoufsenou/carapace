@@ -1,0 +1,253 @@
+{
+  "schema": 1,
+  "taskId": "OC-NATIVE-CLEANUP",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "supersedes": [
+    "RW-HOOKS-INSTALL"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-NC-1",
+      "statement": "Delete orphaned Claude/Codex files and supersede affected historical proof",
+      "source": {
+        "path": "docs/plans/OC-NATIVE-CLEANUP-design.md",
+        "anchor": "REQ-NC-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "for (const removed of ['hooks', 'types/index.d.ts', 'scripts/check-live-tools-guard.mjs', 'skills/carapace/agents/openai.yaml'])"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-NC-2",
+      "statement": "Author agents/carapace-*.md natively in OpenCode V2 format and strip leaked terminology",
+      "source": {
+        "path": "docs/plans/OC-NATIVE-CLEANUP-design.md",
+        "anchor": "REQ-NC-2"
+      },
+      "evidence": [
+        {
+          "path": "agents/carapace-advisor.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "agents/carapace-fable.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "agents/carapace-heavy.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "agents/carapace-careful.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "agents/carapace-medium.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "agents/carapace-light.md",
+          "symbol": "mode: subagent"
+        },
+        {
+          "path": "skills/app-slop-audit/references/fixing.md",
+          "symbol": "Follow worker scope-bar discipline"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-NC-3",
+      "statement": "Add dedicated read-only agents/carapace-challenger.md for agents.panel.challengeModels",
+      "source": {
+        "path": "docs/plans/OC-NATIVE-CLEANUP-design.md",
+        "anchor": "REQ-NC-3"
+      },
+      "evidence": [
+        {
+          "path": "agents/carapace-challenger.md",
+          "symbol": "You are `carapace-challenger`"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "spawn read-only `carapace-challenger` seats"
+        },
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "spawn `carapace-challenger`"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "carapace-challenger"
+        },
+        {
+          "path": "README.md",
+          "symbol": "| `carapace-challenger` |"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-NC-4",
+      "statement": "Simplify scripts/install.mjs for native OpenCode-only installation",
+      "source": {
+        "path": "docs/plans/OC-NATIVE-CLEANUP-design.md",
+        "anchor": "REQ-NC-4"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function validateOpenCodeAgent(agent) {"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger'])"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "rmSync(temp, { force: true })"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-NC-5",
+      "statement": "Fix playbook contradictions and synchronize tests & README",
+      "source": {
+        "path": "docs/plans/OC-NATIVE-CLEANUP-design.md",
+        "anchor": "REQ-NC-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/requirements.md",
+          "symbol": "Phase: approved"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "**Never write `<completionProofs.directory>/<STEP>.json`**"
+        },
+        {
+          "path": "README.md",
+          "symbol": "seven native OpenCode V2 `carapace-*` subagents"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "agents/carapace-advisor.md",
+    "agents/carapace-challenger.md",
+    "agents/carapace-fable.md",
+    "agents/carapace-heavy.md",
+    "agents/carapace-careful.md",
+    "agents/carapace-medium.md",
+    "agents/carapace-light.md",
+    "scripts/install.mjs",
+    "scripts/install.test.mjs",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/verify.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/requirements.md",
+    "skills/carapace/references.test.mjs",
+    "skills/app-slop-audit/references/fixing.md",
+    "README.md",
+    "docs/plans/OC-NATIVE-CLEANUP-design.md",
+    "docs/execution-proofs/OC-NATIVE-CLEANUP.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "scripts/install.mjs -> install({ checkout, opencodeHome })",
+      "implementation": "scripts/install.mjs#export function validateOpenCodeAgent(agent) {",
+      "consumer": "agents/carapace-challenger.md#mode: subagent"
+    },
+    {
+      "entryPoint": "skills/carapace/references/verify.md -> agents.panel.challengeModels",
+      "implementation": "skills/carapace/references/verify.md#spawn read-only `carapace-challenger` seats",
+      "consumer": "agents/carapace-challenger.md#You are `carapace-challenger`"
+    },
+    {
+      "entryPoint": "skills/carapace/references/requirements.md design-doc template -> status.mjs",
+      "implementation": "skills/carapace/references/requirements.md#Phase: approved",
+      "consumer": "skills/carapace/assets/requirements.mjs#const PHASE_LINE ="
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "The updated requirements.md template produces LOCKED + Phase: approved + 0 preflight conflicts when extracted verbatim and tested against readCarapaceStatus.",
+      "kind": "test",
+      "command": "node --input-type=module -e 'extract markdown block from skills/carapace/references/requirements.md and run readCarapaceStatus'",
+      "evidence": "Adversarial probe extracted the live markdown block from references/requirements.md into a temp repo and confirmed ok: true, requirements.status === LOCKED, ticketPlan.phase === approved, decision issues: [], lifecycleMigration.needed === false, and preflight.hasConflict === false.",
+      "result": "passed"
+    },
+    {
+      "assertion": "scripts/install.mjs rejects invalid or legacy agent frontmatter before touching disk and installs all 7 native OpenCode V2 agents verbatim into a temporary OPENCODE_CONFIG_HOME without touching any user home directory.",
+      "kind": "test",
+      "command": "node --test scripts/install.test.mjs",
+      "evidence": "install.test.mjs tests 6 malformed/legacy agent cases confirming throws before opencodeHome is created, and verifies temp-dir CLI install produces all 3 skills, all 7 native V2 agents matching source verbatim, and commands/carapace.md.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Orphaned Claude/Codex files are deleted and zero worker.md or carapace:* leaks remain across agents/ and fixing.md.",
+      "kind": "test",
+      "command": "node --test skills/carapace/references.test.mjs",
+      "evidence": "references.test.mjs asserts absence of hooks/, types/index.d.ts, scripts/check-live-tools-guard.mjs, and skills/carapace/agents/openai.yaml, and absence of worker.md/carapace:* leaks.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No live scripts/install.mjs invocation against any user home directory (strictly prohibited by maintainer; temp-dir tests only).",
+    "Standalone sub-skill installers under skills/execution-plan-integrity/scripts/install.mjs and skills/app-slop-audit/scripts/install.mjs remain untouched."
+  ],
+  "closedRow": "| 23 | `OC-NATIVE-CLEANUP` | `IMPLEMENTATION` | `NOW` | Complete full OpenCode-only cut: delete orphaned `hooks/`, `types/index.d.ts`, `scripts/check-live-tools-guard.mjs`, and `skills/carapace/agents/openai.yaml` (superseding `RW-HOOKS-INSTALL`), author all `agents/carapace-*.md` natively in OpenCode V2 (removing `carapace:*` and leaked `worker.md` strings), add dedicated read-only `agents/carapace-challenger.md` for `agents.panel.challengeModels`, simplify `scripts/install.mjs` with native V2 validation and `.tmp` cleanup, and fix `references/requirements.md` template and `references/run.md` batch closure-proof boundary with tests and README updates. Closes when `install.test.mjs`, `references.test.mjs`, `check-execution-plan.mjs --root .`, and `node scripts/verify.mjs` pass. | `D-OPENCODE-AUDIT-HARDENING` `docs/plans/OC-NATIVE-CLEANUP-design.md` `REQ-NC-1`..`REQ-NC-5`. |",
+  "notes": [
+    "self-verified (inline) at base HEAD 97841fd; no subagents spawned (inline); no global or local skill install performed.",
+    "Supersedes RW-HOOKS-INSTALL because hooks/register.tsx and hooks/register.test.ts were deleted as orphaned Claude Code plugin code.",
+    "5-rung blast-radius checks reached rung 4 on install.mjs native V2 validation, requirements.md template extraction, and full repository verify floor."
+  ]
+}

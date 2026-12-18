@@ -88,7 +88,7 @@ Their proof must choose exactly one implementation disposition:
 
 A selected capability with a completed design and no tracked implementation task cannot reach terminal
 `NOW: NONE`. Create or retain its stable implementation task; if that task is not yet authorized or is
-deliberately inactive, keep it `OPEN` or `DEFERRED` and use the justified `NOW: IDLE` pointer state.
+deliberately inactive, keep it `DEFERRED` with its explicit trigger and use the justified `NOW: IDLE` pointer state.
 
 ## Closure proof file
 

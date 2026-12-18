@@ -17,17 +17,17 @@ export const ARTIFACT_ENTRIES = Object.freeze([
 export const REQUIRED_ARTIFACT_FILES = ARTIFACT_ENTRIES
 
 export const ARTIFACT_SHA256 = Object.freeze({
-  'SKILL.md': '98b7008dbd38d36be24f311defba5914bc5ec7ade5ec491284005e898cc540f3',
+  'SKILL.md': 'a7d0d08681056dd23affa95e872009367fbd050fd2f6cb04cd30271068ffe476',
   'agents/openai.yaml': 'd9322ee1351bdce6770eb1994f18a8bb485fc97abdd0bc56e356acc44c3c93cb',
-  'references/contract.md': '4019b39dcce61ee5d6eb59ef3da7eb21a71fc33e4409e8c4b4565ea1ee37f46e',
-  'references/migration.md': '7f2eef4cb63f1906c4e3bbdff74fb646de288d715cd446d4b67be875fba44fc6',
+  'references/contract.md': '95d865ec6f7bf283d57275b7ce84a1fdf0bb83ed3bd1d3df4390a3388c0f1045',
+  'references/migration.md': 'd25d9ea7f99e0451d47aef6fd601c53eb2c425591bf83470c6707dbde4088542',
   'references/report-template.md': 'ead9b414a89777e9add4cf38b99ea23a24541b8edbf29b657eeb2f8cd10f7d66',
-  'references/completion-proof.md': '9b4a2c0a01fdc01080f75564fc7f3be676bbf6478551a305da3b5b1a001e8db3',
-  'assets/checker/check-execution-plan.mjs': '693c813e6f4e8534eb30a78fc450ef0a5fdc6db89242db925568bbf6f19cc752',
+  'references/completion-proof.md': 'a43006bd21f602463e487b7a4076c75fe61fb15cb7ca8d8164e6cc62404f10fc',
+  'assets/checker/check-execution-plan.mjs': '062f0325db2832d7ba2512508fc17898b40ef004bd3db3deee6b7084d4a30059',
   'assets/checker/completion-proof.mjs': 'd0d6e6b2001390d5b83ba34fbe94843a7bacbe43be8b6b8060f56a47c76ab4b9',
-  'assets/checker/execution-register.mjs': 'd02240a65314dda97f57034c8f5e3ac63fc31923b9e5f14ad33d3cc8c860c659',
-  'assets/checker/execution-register.test.mjs': '6910452a057b625166a06dc711042549d41ddb06a955e802166e53cd22b4b729',
-  'assets/execution-plan-integrity.schema.json': '5222f84f60038d5bd7a17f516620aecfb8e12425508352e195fe7a39556117a8',
+  'assets/checker/execution-register.mjs': '4bb88388bad2823c7bb8ce2f56692920b06225e9f68c4d9d5825f3631b3dd84a',
+  'assets/checker/execution-register.test.mjs': '9b2a836d79517a257862af46975579bd6012394c832496d18505f5daf4877576',
+  'assets/execution-plan-integrity.schema.json': '4e253fd0f95aa115807b934f4dad1f132cdbb471d57fd76421e7195970dec65e',
 })
 
 export const SKILL_VERIFICATION_PROOFS = Object.freeze([

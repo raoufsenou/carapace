@@ -68,7 +68,7 @@ into another language under this skill.
 2. Identify the current authority graph: which document claims authority, which documents it delegates
    to, and where state is repeated.
 3. Inventory all actionable statements and every claim that a capability is complete. Classify each as
-   `DONE`, `NOW`, `QUEUED`, `OPEN`, or `DEFERRED` only when the repository establishes that state.
+   `DONE`, `NOW`, `QUEUED`, or `DEFERRED` only when the repository establishes that state.
 4. Build a lossless crosswalk from every old heading, number, alias, blocker, and deferred item to one
    proposed stable ID. Keep conflicts visible.
 5. Identify repository-native validation for semantic evidence and the standard root config needed by the
@@ -116,7 +116,7 @@ of its apply state machine.
 
 Do not preserve a `DONE` claim that lacks the v2 completion proof. Reconstruct the proof from current
 requirements and implementation, or keep the item visibly unverified; never manufacture historical
-evidence. Do not advance `NOW`, close a task, or schedule an `OPEN` item merely because documentation was
+evidence. Do not advance `NOW`, close a task, or schedule a `DEFERRED` item merely because documentation was
 restructured.
 
 ## Mode: close

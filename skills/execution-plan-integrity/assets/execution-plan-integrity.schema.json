@@ -86,30 +86,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "tiers": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "advisor": {
-              "$ref": "#/$defs/agentTierConfig"
-            },
-            "light": {
-              "$ref": "#/$defs/agentTierConfig"
-            },
-            "medium": {
-              "$ref": "#/$defs/agentTierConfig"
-            },
-            "careful": {
-              "$ref": "#/$defs/agentTierConfig"
-            },
-            "heavy": {
-              "$ref": "#/$defs/agentTierConfig"
-            },
-            "fable": {
-              "$ref": "#/$defs/agentTierConfig"
-            }
-          }
-        },
         "packageManager": {
           "$ref": "#/$defs/nonBlankString"
         },
@@ -186,20 +162,6 @@
       "minLength": 1,
       "pattern": "\\S"
     },
-    "agentEffort": {
-      "type": "string",
-      "enum": ["low", "medium", "high", "xhigh", "max"]
-    },
-    "agentTierConfig": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["effort"],
-      "properties": {
-        "effort": {
-          "$ref": "#/$defs/agentEffort"
-        }
-      }
-    },
     "openCodeModelRef": {
       "type": "string",
       "minLength": 3,
@@ -211,6 +173,7 @@
       "properties": {
         "challengeModels": {
           "type": "array",
+          "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/openCodeModelRef"
           }

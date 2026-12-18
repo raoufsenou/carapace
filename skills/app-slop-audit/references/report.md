@@ -42,6 +42,12 @@ The records are written in the auditor's words; the report is written in the mai
   that compare go in a table or in bars; never a strip of numbers.
 - A name the reader would not know, such as an internal ID, a file, or a value in capitals, is explained
   where it first appears, or left out.
+- Write clean, direct prose (`unslop`): cut trailing `-ing` filler, vague attributions, banned AI vocabulary
+  (`crucial`, `delve`, `enhance`, `foster`, `landscape`, `pivotal`, `showcase`, `testament`, `underscore`,
+  `vibrant`, `seamless`, `powerful`), copula dodging (`serves as`, `boasts`, `features`), `"not just X, but
+  Y"`, forced rule-of-three lists, em-dash crutches, bold-label restatements, abstract metaphor nouns
+  (`substrate`, `wedge`, `vector`, `nexus`, `primitive`, `harness`, `surface`, `scaffolding`, `paradigm`,
+  `ratchet`, `north star`, `flywheel`), decorative emojis, and generic sentences that could fit another repo.
 
 ## Layout
 

@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "taskId": "OC-RUNTIME-HARDENING",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-RH-1",
+      "statement": "Structured Discoveries and Decisions parsing in skills/carapace/assets/requirements.mjs",
+      "source": {
+        "path": "docs/plans/OC-RUNTIME-HARDENING-design.md",
+        "anchor": "REQ-RH-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "function parseDiscoveryTableCells(cells) {"
+        },
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "const DISCOVERY_CLASS_TAG_RE ="
+        },
+        {
+          "path": "skills/carapace/assets/requirements.mjs",
+          "symbol": "if (indent <= currentDecision.optionIndent) {"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-RH-2",
+      "statement": "Consistent preflight routing, action.taskId matching, and menu commands in skills/carapace/assets/prompt.mjs",
+      "source": {
+        "path": "docs/plans/OC-RUNTIME-HARDENING-design.md",
+        "anchor": "REQ-RH-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "if (action.kind === 'cleanup') {"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "const action = status?.action?.kind ? status.action : parsePromptAction(rawPrompt, status)"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "command: '/carapace plan'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-RH-3",
+      "statement": "Fail-safe local worktree auditor in skills/carapace/assets/git.mjs",
+      "source": {
+        "path": "docs/plans/OC-RUNTIME-HARDENING-design.md",
+        "anchor": "REQ-RH-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/git.mjs",
+          "symbol": ".filter((wt) => canonicalPath(wt.path) !== rootCanonical)"
+        },
+        {
+          "path": "skills/carapace/assets/git.mjs",
+          "symbol": "else if (statusFailed || trackedDirtyCount > 0 || untrackedCount > 0) bucket = 'review-wip'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-RH-4",
+      "statement": "Remove divergent fallback audit parser in skills/carapace/assets/audit.mjs",
+      "source": {
+        "path": "docs/plans/OC-RUNTIME-HARDENING-design.md",
+        "anchor": "REQ-RH-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/audit.mjs",
+          "symbol": "const hasVersionFile = entries.some((name) => /^v\\d+\\.json$/.test(name))"
+        },
+        {
+          "path": "skills/carapace/assets/audit.mjs",
+          "symbol": "if (!latestRecord || latestRecord.date === null) return null"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-RH-5",
+      "statement": "Deduplicate runtime helpers, single-pass design-doc loading, and agents.panel strictness",
+      "source": {
+        "path": "docs/plans/OC-RUNTIME-HARDENING-design.md",
+        "anchor": "REQ-RH-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "const designDocs = loadDesignDocs(root, config?.roles ?? {})"
+        },
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "const allUnique = new Set(rawPanel.challengeModels).size === rawPanel.challengeModels.length"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "Duplicate OpenCode model reference in agents.panel.challengeModels"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+          "symbol": "\"uniqueItems\": true"
+        },
+        {
+          "path": "skills/execution-plan-integrity/scripts/artifact.mjs",
+          "symbol": "c4dab86221007cf23a5de5c043fdcb83259ca5be5a348227e0861c17ac5e6622"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        },
+        {
+          "kind": "test",
+          "command": "node skills/execution-plan-integrity/scripts/validate.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/carapace/assets/requirements.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/git.mjs",
+    "skills/carapace/assets/audit.mjs",
+    "skills/carapace/assets/batch.mjs",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/config.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+    "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+    "skills/execution-plan-integrity/scripts/artifact.mjs",
+    "skills/execution-plan-integrity/tests/config.test.mjs",
+    "docs/plans/OC-RUNTIME-HARDENING-design.md",
+    "docs/execution-proofs/OC-RUNTIME-HARDENING.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/assets/status.mjs --root <repo> --json --prompt <text>",
+      "implementation": "skills/carapace/assets/core.mjs#const designDocs = loadDesignDocs(root, config?.roles ?? {})",
+      "consumer": "skills/carapace/assets/prompt.mjs#if (action.kind === 'cleanup') {"
+    },
+    {
+      "entryPoint": "skills/carapace/assets/core.mjs -> auditWorktrees()",
+      "implementation": "skills/carapace/assets/git.mjs#.filter((wt) => canonicalPath(wt.path) !== rootCanonical)",
+      "consumer": "skills/carapace/assets/core.mjs#worktreeAudit: auditWorktrees(root, rawGitState, parsed.rows)"
+    },
+    {
+      "entryPoint": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs -> readExecutionConfig()",
+      "implementation": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs#Duplicate OpenCode model reference in agents.panel.challengeModels",
+      "consumer": "skills/carapace/assets/config.mjs#const allUnique = new Set(rawPanel.challengeModels).size === rawPanel.challengeModels.length"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Resolved discoveries mentioning 'open' in prose no longer block verify, while unclassified prose mentioning 'gap' or 'rethink' remains unclassified and blocks verify.",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs",
+      "evidence": "OC-RUNTIME-HARDENING test plus adversarial challenge script confirmed resolved entries with '(previously open in v1)' and 'open file handle' parse as resolved (open: 0), while unclassified prose mentioning 'gap' and 'rethink' stays unclassified: 1 and triggers unresolved-discoveries.",
+      "result": "passed"
+    },
+    {
+      "assertion": "auditWorktrees excludes the current linked worktree root, fails closed on git status error, and classifies untracked files as review-wip.",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs",
+      "evidence": "Temp git repo tests confirm readCarapaceStatus({ root: linkedWt }) reports totalLinked: 0, untracked files bucket as review-wip, and mocked status: 128 fails closed to review-wip.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Duplicate and mixed-malformed agents.panel.challengeModels arrays are rejected by schema, checker, and resolveAgents.",
+      "kind": "test",
+      "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs",
+      "evidence": "config.test.mjs confirms schema uniqueItems and readExecutionConfig reject duplicate challengeModels; status.test.mjs confirms resolveAgents falls back to default on duplicate or partially malformed arrays.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "Orphaned Claude/Codex artifact deletion, native OpenCode V2 agent rewrite, carapace-challenger, install.mjs simplification, and playbook contradiction fixes belong to OC-NATIVE-CLEANUP."
+  ],
+  "closedRow": "| 22 | `OC-RUNTIME-HARDENING` | `IMPLEMENTATION` | `NOW` | Harden `skills/carapace/assets/` runtime (`requirements.mjs`, `prompt.mjs`, `git.mjs`, `audit.mjs`, `core.mjs`, `config.mjs`) and `agents.panel.challengeModels` schema/checker parity: structured `Discoveries`/`Decisions` parsing, `pause`/`cleanup` preflight exemptions and `action.taskId`/menu fixes, fail-safe `auditWorktrees()` (exclude current root, fail-closed git error, `untrackedCount > 0` -> `review-wip`), delete `audit.mjs` 138-line fallback parser, single-pass `loadDesignDocs` + helper deduplication, and duplicate/malformed `challengeModels` strictness with tests. Closes when `status.test.mjs`, `config.test.mjs`, `validate.mjs`, and `node scripts/verify.mjs` pass. | `D-OPENCODE-AUDIT-HARDENING` `docs/plans/OC-RUNTIME-HARDENING-design.md` `REQ-RH-1`..`REQ-RH-5`. |",
+  "notes": [
+    "self-verified (inline) at base HEAD 97841fd; no subagents spawned (inline).",
+    "Recorded deviation in OC-RUNTIME-HARDENING-design.md for consolidating applies-clause batch member extraction in skills/carapace/assets/batch.mjs.",
+    "5-rung blast-radius checks reached rung 4 across requirements.mjs, prompt.mjs, git.mjs, audit.mjs, core.mjs, config.mjs, and check-execution-plan.mjs via real temp-repo tests and adversarial probes."
+  ]
+}

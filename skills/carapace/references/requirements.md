@@ -8,7 +8,7 @@ In discuss mode (`gate.yolo === false`, the default), `plan <ID>` always stops f
 
 ## 1. Research before drafting
 
-Read the canonical task boundary, the decisions and design-role documents named in `.execution-plan-integrity.json` `roles`, accepted `app-slop-audit` findings and verdicts, explicit non-goals, and the current definitions of the interfaces the work will touch. Use `carapace-advisor` for the read-only survey when the scope is unclear. If two authorities conflict, stop and present the conflict; do not choose the convenient reading.
+Read the canonical task boundary, the decisions and design-role documents named in `.execution-plan-integrity.json` `roles`, accepted `app-slop-audit` findings and verdicts, explicit non-goals, and the current definitions of the interfaces the work will touch. Under delegation (`gate.inline === false`), you may spawn `carapace-advisor` for the read-only survey; under inline execution (`gate.inline === true`, the default), do the survey yourself with no subagent spawn. If two authorities conflict, stop and present the conflict; do not choose the convenient reading.
 
 ## 2. Draft, then stop
 
@@ -30,21 +30,43 @@ Write a `design`-role document in the project, marked `<!-- execution-role: desi
 <!-- execution-role: design -->
 # <Title>
 
+Phase: approved
+Revision: 1
+Approval: maintainer (YYYY-MM-DD)
 Locked YYYY-MM-DD from the maintainer's direction during <TASK-ID>.
+
 This is the authority for <TASK-ID>. The register alone orders work.
-A requirement changes only by a dated amendment here and in <decisions document>.
+A requirement changes only by a dated amendment here and in `docs/execution-plan.md`.
 
 ## Frozen requirements
 
 ### REQ-XXX-1 — one observable assertion
 One paragraph stating the assertion.
 
+## Decisions
+
+### D1. <Decision question>
+1. <Option A> (Recommended): <clear reason>.
+2. <Option B>: <trade-off>.
+
+## Assumptions
+
+- <Belief the plan relies on> — Check: <how it is verified>. [spike-first: yes|no]
+
+## Result criteria
+
+- <Measurable quality threshold or `None — functional correctness only`.>
+
 ## Non-goals
 
 - What the work deliberately does not do.
+
+## Discoveries
+
+None yet.
 ```
 
-Add the dated amendment to the decisions document when a requirement changes. Insert the approved rows into the single bounded canonical register (`<!-- execution-register:start/end -->` in `docs/execution-plan.md`) — never a second table or a parallel queue. Register the design document under `roles.design` in `.execution-plan-integrity.json` so it is a configured authority.
+Add the dated amendment to `## Decisions in Force` in `docs/execution-plan.md` (or `docs/decisions.md` if the repo keeps decisions there) when a requirement changes. Insert the approved rows into the single bounded canonical register (`<!-- execution-register:start/end -->` in `docs/execution-plan.md`) using `<!-- ordered-queue -->` for `DONE`/`NOW`/`QUEUED` and `<!-- deferred-backlog -->` for `DEFERRED` — never `OPEN`, never extra H2 bloat sections, never a second table or parallel queue. Register the design document under `roles.design` in `.execution-plan-integrity.json` so it is a configured authority.
 
 Run `node <carapace-skill-path>/../execution-plan-integrity/assets/checker/check-execution-plan.mjs --root <repo>` and re-run `status.mjs --json`. The new `requirements` field must report `LOCKED` with the expected REQ ids before any `run`.
 

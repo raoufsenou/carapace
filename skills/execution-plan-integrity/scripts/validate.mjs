@@ -84,7 +84,7 @@ export function validateSkill(root = SOURCE_ROOT, { artifactOnly = false } = {})
   }
   for (const invariant of [
     'Never combine `audit` and `apply` in one uninterrupted pass. An audit ends at a user decision.',
-    'Do not advance `NOW`, close a task, or schedule an `OPEN` item merely because documentation was restructured.',
+    'Do not advance `NOW`, close a task, or schedule a `DEFERRED` item merely because documentation was restructured.',
     'Report `UNSUPPORTED PROFILE` and stop when Node.js 22 cannot be part of the repository\'s validation environment.',
   ]) {
     if (!includesNormalized(skill, invariant)) problems.push(`SKILL.md must preserve: ${invariant}`)
@@ -118,7 +118,6 @@ export function validateSkill(root = SOURCE_ROOT, { artifactOnly = false } = {})
     '`DONE`',
     '`NOW`',
     '`QUEUED`',
-    '`OPEN`',
     '`DEFERRED`',
   ]) {
     if (!contract.includes(term)) problems.push(`contract.md must define ${term}`)

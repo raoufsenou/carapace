@@ -12,9 +12,10 @@ export const TASK_KINDS = new Set([
   'VALIDATION',
   'DOCUMENTATION',
 ])
-const STATES = new Set(['DONE', 'NOW', 'QUEUED', 'OPEN', 'DEFERRED'])
-const LIVE_STATES = new Set(['NOW', 'QUEUED', 'OPEN', 'DEFERRED'])
-const REGISTER_METADATA = /^(?:`NOW`: `(?:NONE|IDLE|[A-Z][A-Z0-9-]+)`\s*|`(?:IDLE REASON|RESUME WHEN)`:.*)$/
+const STATES = new Set(['DONE', 'NOW', 'QUEUED', 'DEFERRED'])
+const LIVE_STATES = new Set(['NOW', 'QUEUED', 'DEFERRED'])
+export const DONE_WORK_WORD_LIMIT = 60
+const REGISTER_METADATA = /^(?:`NOW`: `(?:NONE|IDLE|[A-Z][A-Z0-9-]+)`\s*|`(?:IDLE REASON|RESUME WHEN)`:.*|<!--\s*(?:ordered-queue|deferred-backlog)\s*-->\s*)$/
 
 function codeValue(cell) {
   return /^`([^`]+)`$/.exec(cell)?.[1] ?? null
@@ -254,9 +255,17 @@ export function parseExecutionRegisterText(text, source = 'execution plan') {
     if (row.state === 'DONE' && !/\b20\d{2}-\d{2}-\d{2}\b/.test(row.evidence)) {
       findings.push(`${source} completed task ${row.id} has no completion date`)
     }
+    if (row.state === 'DONE') {
+      const workWords = row.work.split(/\s+/).filter(Boolean).length
+      if (workWords > DONE_WORK_WORD_LIMIT) {
+        findings.push(
+          `${source} completed task ${row.id} work summary has ${workWords} words; DONE rows must stay within ${DONE_WORK_WORD_LIMIT} words (full details belong in the closure proof)`,
+        )
+      }
+    }
   }
   for (const row of unordered) {
-    if (!['OPEN', 'DEFERRED'].includes(row.state)) {
+    if (row.state !== 'DEFERRED') {
       findings.push(`${source} unordered task ${row.id} cannot have state ${row.state}`)
     }
   }
@@ -303,7 +312,7 @@ export function parseExecutionRegisterText(text, source = 'execution plan') {
       findings.push(`${source} NOW pointer is IDLE but ordered task ${remaining.id} is ${remaining.state}`)
     }
     if (unordered.length === 0) {
-      findings.push(`${source} NOW pointer is IDLE but no OPEN or DEFERRED task remains`)
+      findings.push(`${source} NOW pointer is IDLE but no DEFERRED task remains`)
     }
     if (idleReasons.length !== 1) {
       findings.push(`${source} IDLE requires exactly one IDLE REASON; found ${idleReasons.length}`)
@@ -320,7 +329,7 @@ export function parseExecutionRegisterText(text, source = 'execution plan') {
       const referencedIds = [...`${idleReasons[0]} ${resumeConditions[0]}`.matchAll(/`([A-Z][A-Z0-9-]+)`/g)]
         .map((match) => match[1])
       if (!referencedIds.some((id) => unresolvedIds.has(id))) {
-        findings.push(`${source} IDLE metadata must name at least one OPEN or DEFERRED task ID`)
+        findings.push(`${source} IDLE metadata must name at least one DEFERRED task ID`)
       }
     }
   } else if (pointer === 'NONE') {

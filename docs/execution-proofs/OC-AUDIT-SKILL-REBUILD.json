@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "taskId": "OC-AUDIT-SKILL-REBUILD",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-ASR-1",
+      "statement": "Make ui and non-ui equal first-class audits supporting HTTP services, CLIs, libraries, workers, and monorepos while keeping review.html and zero-browser non-ui capture",
+      "source": {
+        "path": "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+        "anchor": "REQ-ASR-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/SKILL.md",
+          "symbol": "two equal first-class audits"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "CLIs, libraries, workers, and toolkits"
+        },
+        {
+          "path": "skills/carapace/references/audit.md",
+          "symbol": "equal first-class audits"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs skills/app-slop-audit/assets/checker/records.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASR-2",
+      "statement": "Integrate the full pstack/unslop mechanical writing checklist across ui.md, non-ui.md, and report.md",
+      "source": {
+        "path": "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+        "anchor": "REQ-ASR-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Writing and copy slop (`unslop`)"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Filler and AI-writing copy tells (`unslop`)"
+        },
+        {
+          "path": "skills/app-slop-audit/references/report.md",
+          "symbol": "Write clean, direct prose (`unslop`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASR-3",
+      "statement": "Integrate pstack/no-prose, full pstack/no-comments action flow, and legacy-shim / dead-API hunting into non-ui.md and fixing.md",
+      "source": {
+        "path": "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+        "anchor": "REQ-ASR-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Agent-facing and repo documentation slop (`no-prose`)"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Legacy shims and dead APIs"
+        },
+        {
+          "path": "skills/app-slop-audit/references/fixing.md",
+          "symbol": "Encode-then-delete for comments and prose"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASR-4",
+      "statement": "Upgrade non-ui.md backend, data, security, concurrency, and failure-mode rigor backed by rung 4+ reproduction",
+      "source": {
+        "path": "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+        "anchor": "REQ-ASR-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Security, concurrency, and failure modes"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Auth, 2FA, and session integrity"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Fail-open guards"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Tenant and RLS isolation"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASR-5",
+      "statement": "Contract test coverage and full verification floor pass while keeping standalone sub-skill installer and openai.yaml untouched",
+      "source": {
+        "path": "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+        "anchor": "REQ-ASR-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-AUDIT-SKILL-REBUILD"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-SLOP-SKILL-REBUILD-design.md",
+    "skills/app-slop-audit/SKILL.md",
+    "skills/app-slop-audit/references/fixing.md",
+    "skills/app-slop-audit/references/non-ui.md",
+    "skills/app-slop-audit/references/report.md",
+    "skills/app-slop-audit/references/ui.md",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/audit.md"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/references/audit.md -> app-slop-audit/SKILL.md",
+      "implementation": "skills/app-slop-audit/SKILL.md#two equal first-class audits",
+      "consumer": "skills/carapace/references.test.mjs"
+    },
+    {
+      "entryPoint": "skills/app-slop-audit/SKILL.md -> references/non-ui.md",
+      "implementation": "skills/app-slop-audit/references/non-ui.md#Security, concurrency, and failure modes",
+      "consumer": "skills/carapace/references.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Rebuilt app-slop-audit preserves review.html, zero-browser non-ui capture, all prior PSTACK-APP-SLOP-AUDIT invariants, and records.test.mjs while enforcing equal ui/non-ui framing, unslop, no-prose, no-comments action flow, legacy-shim hunting, and backend security/concurrency checks",
+      "kind": "test",
+      "command": "node --test skills/carapace/references.test.mjs skills/app-slop-audit/assets/checker/records.test.mjs skills/app-slop-audit/assets/fanout/fanout.test.mjs",
+      "evidence": "237/237 tests passed including PSTACK-APP-SLOP-AUDIT, OC-AUDIT-SKILL-REBUILD, records.test.mjs, fanout.test.mjs, and install.test.mjs; zero CLAUDE.md references remain under skills/app-slop-audit/",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "outOfScope": [
+    "No changes to review.html report template or check-records.mjs JSON schema.",
+    "Standalone skills/app-slop-audit/scripts/install.mjs and agents/openai.yaml remain untouched.",
+    "No live scripts/install.mjs invocation or git commits performed."
+  ],
+  "closedRow": "| 25 | `OC-AUDIT-SKILL-REBUILD` | `IMPLEMENTATION` | `NOW` | Rebuild `skills/app-slop-audit/` (`SKILL.md`, `references/{non-ui,ui,fixing}.md`) and `skills/carapace/references/audit.md` as a first-class UI + Backend/Data/Code audit engine (keeping `review.html`): equal `ui`/`non-ui` framing, non-HTTP CLI/library capture support, full `unslop`, `no-prose`, `no-comments` trace/reshape/encode flow, legacy-shim hunting, and concrete backend security/concurrency/fail-closed checks with contract tests. Closes when `references.test.mjs`, `records.test.mjs`, and `node scripts/verify.mjs` pass. | `D-PLAN-GRAMMAR-AND-AUDIT-REBUILD` `docs/plans/OC-SLOP-SKILL-REBUILD-design.md` `REQ-ASR-1`..`REQ-ASR-5`. |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline).",
+    "Standalone sub-skill installers and openai.yaml files left untouched per maintainer direction."
+  ],
+  "unverified": []
+}

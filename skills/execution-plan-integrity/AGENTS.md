@@ -7,7 +7,7 @@ become runtime dependencies.
 - Use pnpm only.
 - Do not run Git unless the maintainer explicitly asks for a commit.
 - Keep `SKILL.md` below 500 lines and every referenced Markdown file one level deep.
-- The closed states are `DONE`, `NOW`, `QUEUED`, `OPEN`, and `DEFERRED`.
+- The closed states are `DONE`, `NOW`, `QUEUED`, and `DEFERRED`.
 - `audit` is read-only and stops for approval before `apply`.
 - Never let the skill choose product priority or reinterpret a conflict.
 - Installer changes require a temporary-directory test proving the global copy is independent from its

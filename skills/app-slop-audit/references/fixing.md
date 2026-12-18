@@ -26,11 +26,15 @@ departure is not a failure; an unrecorded one is.
 - **Characterization pin before structural refactors**: before reshaping shared code or multi-file modules,
   pin current observable behaviour with a focused test, snapshot, or equivalence check and keep it green
   across every move.
-- **One-wave legacy deletion**: when replacing an internal API, helper, or component, migrate all callers
-  and delete the legacy API in the same wave; leave no throwaway compatibility shims behind.
+- **One-wave legacy deletion**: when replacing an internal API, helper, config key, CLI alias, or component,
+  migrate all callers and delete the legacy path in the same wave; leave no compatibility shims behind.
+- **Encode-then-delete for comments and prose (`no-comments` / `no-prose`)**: when closing a finding about
+  workaround comments, suppressions, or prose rules, first trace `git log` for real constraints, then
+  delete dead text directly, reshape our-code surprises, or encode valid invariants as types, schemas, lints,
+  or tests and delete the replaced comment or prose completely.
 - **`Attack the Premise` and worker scope bar**: if two failed fix attempts sharing one premise fail the
   same proof or gate, stop patching, write the premise down, and test it directly before a third try.
-  Follow `worker.md` scope-bar discipline: the step's brief and proofs are the whole bar — add no extra
+  Follow worker scope-bar discipline: the step's brief and proofs are the whole bar — add no extra
   gates above it, hold only for a failing check at this head or a real user-facing bug, and report any
   pre-existing base problem in one line without derailing the step.
 

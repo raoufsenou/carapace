@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test, { afterEach } from 'node:test'
-import { CANONICAL_WORD_LIMIT, checkExecutionProject, measureCanonicalText } from './check-execution-plan.mjs'
-import { checkExecutionRegisterText } from './execution-register.mjs'
+import { CANONICAL_WORD_LIMIT, checkCanonicalStructure, checkExecutionProject, measureCanonicalText } from './check-execution-plan.mjs'
+import { DONE_WORK_WORD_LIMIT, checkExecutionRegisterText } from './execution-register.mjs'
 
 const temporaryRoots = []
 
@@ -330,8 +330,8 @@ test('accepts an IDLE project whose completed work retains semantic proof', () =
   writeFileSync(join(root, 'docs/execution-plan.md'), register(
     ['| 1 | `TASK-ONE` | `IMPLEMENTATION` | `DONE` | Earlier. | Completed 2026-09-18; closure proof. |'],
     'IDLE',
-    '| `TASK-LATER` | `IMPLEMENTATION` | `OPEN` | Candidate delivery. | Maintainer selection required. |',
-    '`IDLE REASON`: No delivery task is authorized; `TASK-LATER` remains open.\n'
+    '| `TASK-LATER` | `IMPLEMENTATION` | `DEFERRED` | Candidate delivery. | Maintainer selection required. |',
+    '`IDLE REASON`: No delivery task is authorized; `TASK-LATER` remains deferred.\n'
       + '`RESUME WHEN`: The maintainer selects and orders `TASK-LATER`.',
   ))
   assert.deepEqual(checkExecutionProject({ root }), [])
@@ -341,7 +341,7 @@ test('rejects IDLE without a reason or resume condition', () => {
   const text = register(
     [],
     'IDLE',
-    '| `TASK-LATER` | `VALIDATION` | `OPEN` | Candidate work. | Maintainer selection required. |',
+    '| `TASK-LATER` | `VALIDATION` | `DEFERRED` | Candidate work. | Maintainer selection required. |',
   )
   const findings = checkExecutionRegisterText(text)
   assert.ok(findings.includes('execution plan IDLE requires exactly one IDLE REASON; found 0'))
@@ -356,7 +356,7 @@ test('rejects IDLE when no unordered task remains', () => {
     '`IDLE REASON`: No task is active.\n`RESUME WHEN`: A new task is selected.',
   )
   assert.ok(checkExecutionRegisterText(text).includes(
-    'execution plan NOW pointer is IDLE but no OPEN or DEFERRED task remains',
+    'execution plan NOW pointer is IDLE but no DEFERRED task remains',
   ))
 })
 
@@ -380,7 +380,7 @@ test('rejects IDLE metadata that does not name tracked work', () => {
     '`IDLE REASON`: No task is authorized.\n`RESUME WHEN`: An external dependency changes.',
   )
   assert.ok(checkExecutionRegisterText(text).includes(
-    'execution plan IDLE metadata must name at least one OPEN or DEFERRED task ID',
+    'execution plan IDLE metadata must name at least one DEFERRED task ID',
   ))
 })
 
@@ -965,6 +965,123 @@ test('rejects target-repo checker copies under skills/execution-plan-integrity/a
       'skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs duplicates the global execution-plan-integrity implementation',
     ))
   }
+})
+
+test('rejects removed OPEN state and accepts ordered-queue / deferred-backlog divider comments', () => {
+  const withOpen = register(
+    ['| 1 | `TASK-TWO` | `IMPLEMENTATION` | `NOW` | Current. | Authority. |'],
+    'TASK-TWO',
+    '| `TASK-LATER` | `IMPLEMENTATION` | `OPEN` | Candidate work. | Trigger. |',
+  )
+  assert.ok(checkExecutionRegisterText(withOpen).includes('execution plan task TASK-LATER has invalid state OPEN'))
+
+  const withDividers = `<!-- execution-role: canonical -->
+# Execution Plan
+
+<!-- execution-register:start -->
+\`NOW\`: \`TASK-TWO\`
+
+<!-- ordered-queue -->
+| Order | ID | Kind | State | Work | Source or evidence |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | \`TASK-TWO\` | \`IMPLEMENTATION\` | \`NOW\` | Current work. | Authority. |
+
+<!-- deferred-backlog -->
+| ID | Kind | State | Work | Trigger or owner |
+| --- | --- | --- | --- | --- |
+| \`TASK-LATER\` | \`IMPLEMENTATION\` | \`DEFERRED\` | Later work. | Revisit later. |
+<!-- execution-register:end -->
+`
+  assert.deepEqual(checkExecutionRegisterText(withDividers), [])
+  assert.deepEqual(checkCanonicalStructure(withDividers, 'docs/execution-plan.md'), [])
+})
+
+test('enforces DONE row Work cell word limit', () => {
+  const okWords = Array.from({ length: DONE_WORK_WORD_LIMIT }, (_, i) => `w${i + 1}`).join(' ')
+  const tooManyWords = Array.from({ length: DONE_WORK_WORD_LIMIT + 1 }, (_, i) => `w${i + 1}`).join(' ')
+
+  const okPlan = register([
+    `| 1 | \`TASK-ONE\` | \`IMPLEMENTATION\` | \`DONE\` | ${okWords} | Completed 2026-09-18; proof. |`,
+    '| 2 | `TASK-TWO` | `IMPLEMENTATION` | `NOW` | Current. | Authority. |',
+  ])
+  assert.deepEqual(checkExecutionRegisterText(okPlan), [])
+
+  const bloatedPlan = register([
+    `| 1 | \`TASK-ONE\` | \`IMPLEMENTATION\` | \`DONE\` | ${tooManyWords} | Completed 2026-09-18; proof. |`,
+    '| 2 | `TASK-TWO` | `IMPLEMENTATION` | `NOW` | Current. | Authority. |',
+  ])
+  assert.ok(checkExecutionRegisterText(bloatedPlan).some(
+    (f) => f.includes(`completed task TASK-ONE work summary has ${DONE_WORK_WORD_LIMIT + 1} words; DONE rows must stay within ${DONE_WORK_WORD_LIMIT} words`),
+  ))
+})
+
+test('rejects non-canonical headings, machine-local paths, and session scratch in docs/execution-plan.md', () => {
+  const cleanPlan = `<!-- execution-role: canonical -->
+# Execution Plan
+
+<!-- execution-register:start -->
+\`NOW\`: \`TASK-TWO\`
+
+<!-- ordered-queue -->
+| Order | ID | Kind | State | Work | Source or evidence |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | \`TASK-ONE\` | \`IMPLEMENTATION\` | \`DONE\` | Done summary. | Proof. |
+| 2 | \`TASK-TWO\` | \`IMPLEMENTATION\` | \`NOW\` | Active work. | Plan. |
+<!-- execution-register:end -->
+
+## Decisions in Force
+
+### \`D-ONE\` — Concise decision
+- Keep the canonical plan locked to the fixed skeleton.
+`
+  assert.deepEqual(checkCanonicalStructure(cleanPlan, 'docs/execution-plan.md'), [])
+
+  const dirtyPlan = `<!-- execution-role: canonical -->
+# Execution Plan
+
+# Second Title
+
+## Working notes
+- Looked at /Users/raouf/Desktop/demo/app.ts
+- cwd /home/dev/project
+- substep: finish cleanup
+
+## Current branch map
+- main
+
+## Coordination protocol
+- ping team
+
+### Stray subsection
+
+<!-- execution-register:start -->
+\`NOW\`: \`TASK-TWO\`
+
+| Order | ID | Kind | State | Work | Source or evidence |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | \`TASK-ONE\` | \`IMPLEMENTATION\` | \`DONE\` | Earlier work. | Proof. |
+| 2 | \`TASK-TWO\` | \`IMPLEMENTATION\` | \`NOW\` | Active work. | Plan. |
+<!-- execution-register:end -->
+
+## Decisions in Force
+- D1.
+`
+  const findings = checkCanonicalStructure(dirtyPlan, 'docs/execution-plan.md')
+  assert.ok(findings.some((f) => f.includes('contains 2 H1 headings; expected at most one')))
+  assert.ok(findings.some((f) => f.includes('forbidden section heading "## Working notes"')))
+  assert.ok(findings.some((f) => f.includes('forbidden section heading "## Current branch map"')))
+  assert.ok(findings.some((f) => f.includes('forbidden section heading "## Coordination protocol"')))
+  assert.ok(findings.some((f) => f.includes('unexpected heading "### Stray subsection" outside "## Decisions in Force"')))
+  assert.ok(findings.some((f) => f.includes('machine-local absolute path')))
+  assert.ok(findings.some((f) => f.includes('session scratch')))
+
+  // Also wired into checkExecutionProject
+  const root = fixture()
+  writeFileSync(join(root, 'docs/execution-plan.md'), dirtyPlan)
+  const projectFindings = checkExecutionProject({ root })
+  assert.ok(projectFindings.some((f) => f.includes('forbidden section heading "## Working notes"')))
+  assert.ok(projectFindings.some((f) => f.includes('machine-local absolute path')))
+  assert.ok(projectFindings.some((f) => f.includes('session scratch')))
 })
 
 

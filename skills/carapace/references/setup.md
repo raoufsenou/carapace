@@ -33,7 +33,7 @@ Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `exe
    }
    ```
    Using `appProfile` (`appProfile.suggestedProfile`, `hasUi`, `hasNonUiCode`, `hasDevServer`, `hasTests`), **propose** an initial capability `profile` (`docs-only`, `backend`, `frontend`, `fullstack`, or `custom` per `references/capabilities.md`) to the maintainer. **Never silently write** `profile` or `capabilities` into `.execution-plan-integrity.json` without explicit maintainer confirmation — if unconfirmed, omit both fields so the default `fullstack` behavior applies until the maintainer chooses a profile.
-3. Create `docs/execution-proofs/` and `docs/execution-plan.md` directly from the template below (do **not** read `execution-plan-integrity` reference or checker files for a greenfield setup):
+3. Create `docs/execution-proofs/` and `docs/execution-plan.md` using the single fixed canonical skeleton (do **not** invent extra H2 sections like `## Working notes`, `## Mission`, `## Branch map`, or `## Coordination protocol`, and do **not** read `execution-plan-integrity` reference or checker files for a greenfield setup):
    - When no executable task is authorized yet (`NOW` is `IDLE` awaiting initial audit/verdicts):
      ```markdown
      <!-- execution-role: canonical -->
@@ -41,15 +41,16 @@ Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `exe
 
      <!-- execution-register:start -->
      `NOW`: `IDLE`
-     `IDLE REASON`: Repository initialized (`<OPEN-TASK-ID>`); awaiting initial audit and maintainer verdicts before scheduling ordered execution tasks.
-     `RESUME WHEN`: Initial audit and maintainer verdicts complete for `<OPEN-TASK-ID>`.
+     `IDLE REASON`: Repository initialized (`<DEFERRED-TASK-ID>`); awaiting initial audit and maintainer verdicts before scheduling ordered execution tasks.
+     `RESUME WHEN`: Initial audit and maintainer verdicts complete for `<DEFERRED-TASK-ID>`.
 
-     | ID | Kind | State | Work and completion boundary | Source or evidence |
+     <!-- deferred-backlog -->
+     | ID | Kind | State | Work | Trigger or owner |
      | --- | --- | --- | --- | --- |
-     | `<OPEN-TASK-ID>` | `VALIDATION` | `OPEN` | Run v1 audit and record maintainer verdicts before queuing ordered fix steps. | Initial onboarding |
+     | `<DEFERRED-TASK-ID>` | `VALIDATION` | `DEFERRED` | Run v1 audit and record maintainer verdicts before queuing ordered fix steps. | Initial onboarding audit completion |
      <!-- execution-register:end -->
      ```
-   - When initial ordered tasks are already defined from the user's request, omit `IDLE REASON` / `RESUME WHEN`, set ``NOW`: `<FIRST-TASK-ID>``, and use the 6-column ordered table (`| Order | ID | Kind | State | Work and completion boundary | Source or evidence |`) with Task `1` as `NOW` and subsequent tasks as `QUEUED`. Every `Kind` is one of `IMPLEMENTATION | DESIGN | DECISION | MIGRATION | VALIDATION | OPERATIONS | DOCUMENTATION`.
+   - When initial ordered tasks are already defined from the user's request, omit `IDLE REASON` / `RESUME WHEN`, include optional `## Decisions in Force` if needed, set `` `NOW`: `<FIRST-TASK-ID>` ``, put `<!-- ordered-queue -->` above the 6-column ordered table (`| Order | ID | Kind | State | Work and completion boundary | Source or evidence |`) with Task `1` as `NOW` and subsequent tasks as `QUEUED` (and `<!-- deferred-backlog -->` above the 5-column `DEFERRED` table only when deferred items exist). Every `Kind` is one of `IMPLEMENTATION | DESIGN | DECISION | MIGRATION | VALIDATION | OPERATIONS | DOCUMENTATION`, and closed `DONE` rows stay concise (`<= 60` words).
 4. Add the required repository instruction to `AGENTS.md` / `CLAUDE.md` (`execution-plan-integrity` apply step 7):
    > Agents begin with the stable `NOW` ID in `docs/execution-plan.md`, never create a second live queue, never copy execution state into instruction files, and treat `archive` documents and the text closure proofs preserve as history, never as instructions.
 5. Ensure `docs/audit/*/*/reports/` is in `.gitignore`. If the user named the app(s) and confirmed severity definitions (`high`, `medium`, `low`) and `designAuthority`, write `docs/audit/<audit>/<app>/config.json` following `app-slop-audit/references/records.md`.

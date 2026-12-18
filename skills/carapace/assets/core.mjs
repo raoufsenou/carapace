@@ -28,6 +28,7 @@ import {
   detectLegacyDesignDocs,
   emptyRequirements,
   emptyTicketPlan,
+  loadDesignDocs,
   readRequirementsBrief,
   readTicketPlan,
   targetTaskIds,
@@ -43,7 +44,7 @@ function emptyLifecycleMigration() {
   }
 }
 
-function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [] }) {
+function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [], docs = null }) {
   const missingWorkflow = !(
     config?.workflow &&
     typeof config.workflow === 'object' &&
@@ -55,6 +56,7 @@ function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [] 
     roles: config?.roles ?? {},
     rows,
     unorderedRows,
+    docs,
   })
   const reasons = []
   if (missingWorkflow) reasons.push('missing workflow block in .execution-plan-integrity.json')
@@ -99,11 +101,6 @@ export function readCarapaceStatus({
   const absConfig = join(root, relConfig)
   const detectedAppProfile = detectAppProfile(root)
   const rawGitState = readGitState(root)
-  const appProfile = {
-    ...detectedAppProfile,
-    isGitRepo: rawGitState.isGitRepo,
-    hasWorktrees: rawGitState.worktrees.length > 1,
-  }
 
   if (!existsSync(absConfig)) {
     const gitState = { ...rawGitState, worktreeAudit: auditWorktrees(root, rawGitState, []) }
@@ -127,7 +124,7 @@ export function readCarapaceStatus({
       appProfile: detectedAppProfile,
       gitState,
       capabilities: {
-        ...resolveCapabilities({}, appProfile),
+        ...resolveCapabilities({}, detectedAppProfile, rawGitState),
         uncommittedChange: {
           changed: false,
           configPath: relConfig,
@@ -149,7 +146,7 @@ export function readCarapaceStatus({
   }
 
   const config = readConfigObject(root, relConfig)
-  const capabilities = resolveCapabilities(config, appProfile)
+  const capabilities = resolveCapabilities(config, detectedAppProfile, rawGitState)
   capabilities.uncommittedChange = detectUncommittedCapabilityChange(root, relConfig, config, rawGitState)
   const agents = resolveAgents(config)
   const workflow = resolveWorkflow(config)
@@ -202,16 +199,19 @@ export function readCarapaceStatus({
     prompt,
   )
   const planTaskId = action.taskId ?? resolvedTaskIds[0] ?? null
+  const designDocs = loadDesignDocs(root, config?.roles ?? {})
   const ticketPlan = readTicketPlan({
     root,
     roles: config?.roles ?? {},
     taskId: planTaskId,
+    docs: designDocs,
   })
   const lifecycleMigration = detectLifecycleMigration({
     config,
     root,
     rows: parsed.rows,
     unorderedRows: parsed.unorderedRows,
+    docs: designDocs,
   })
   const base = {
     initialized: true,
@@ -232,6 +232,7 @@ export function readCarapaceStatus({
       roles: config?.roles ?? {},
       taskIds: resolvedTaskIds,
       rows: parsed.rows,
+      docs: designDocs,
     }),
     ticketPlan,
   }

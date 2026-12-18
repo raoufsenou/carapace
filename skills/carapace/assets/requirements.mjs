@@ -1,38 +1,28 @@
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractBatchMembers } from './batch.mjs'
-import { safeRelative } from './config.mjs'
+import {
+  RESERVED_TASK_IDS,
+  isFallbackTaskId,
+  safeRelative,
+  taskIdPattern,
+} from './config.mjs'
 import { listSubdirs } from './fs-utils.mjs'
 
-const RESERVED_TASK_IDS = new Set(['IDLE', 'NONE', 'SETUP'])
 const LOCKED_LINE = /^Locked\s+(\d{4}-\d{2}-\d{2})\b/
 const PHASE_LINE = /^\s*(?:\*\*)?Phase(?:\*\*)?:\s*`?(planned|approved|executed|verified)`?\b/i
 const REVISION_LINE = /^\s*(?:\*\*)?Revision(?:\*\*)?:\s*`?(\d+)`?\b/i
 const APPROVAL_LINE = /^\s*(?:\*\*)?Approval(?:\*\*)?:\s*(.+)$/i
 const AUTHORITY_CLAUSE = /\bauthority for\s+(.+?)(?:\.\s|$)/gi
-const FALLBACK_TASK_ID = /^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$/
 const RUN_VERB_RE = /(?<![A-Za-z0-9._-])(?:run|plan|execute|verify)(?![A-Za-z0-9._-])/gi
-const DISCOVERY_CLASS_RE = /(?:\bclass:\s*|\[|\|\s*|`)?(gap|deviation|amendment|follow-up|rethink)(?:\]|`|\s*\||\b)/i
-const DISCOVERY_OPEN_RE = /\b(?:open|unresolved|pending)\b/i
-const DISCOVERY_RESOLVED_RE = /\b(?:resolved|closed|fixed|recorded|amended|queued|re-?planned|done)\b/i
+const DISCOVERY_KINDS = new Set(['gap', 'deviation', 'amendment', 'follow-up', 'rethink'])
+const DISCOVERY_CLASS_TAG_RE = /\[(gap|deviation|amendment|follow-up|rethink)\]|\bclass:\s*`?(gap|deviation|amendment|follow-up|rethink)`?\b/i
+const DISCOVERY_PAREN_META_RE = /\(([^)]+)\)/g
+const DISCOVERY_BRACKET_STATUS_RE = /\[(open|unresolved|pending|resolved|closed|fixed|recorded|amended|queued(?:\s*:[^\]]*)?|re-?planned|done)\]/i
+const DISCOVERY_KV_STATUS_RE = /\bstatus:\s*`?(open|unresolved|pending|resolved|closed|fixed|recorded|amended|queued|re-?planned|done)`?\b/i
+const DISCOVERY_OPEN_TOKEN_RE = /^(?:open|unresolved|pending)$/i
+const DISCOVERY_RESOLVED_TOKEN_RE = /^(?:resolved|closed|fixed|recorded|amended|queued(?:\s*:.*)?|re-?planned|done)$/i
 const PLACEHOLDER_RE = /^[_*]*(?:none(?:\s+yet)?|n\/a|-)[_*.\s]*$/i
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function taskIdPattern(id, flags = '') {
-  return new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, flags)
-}
-
-function isFallbackTaskId(token) {
-  return (
-    token.length >= 2 &&
-    !RESERVED_TASK_IDS.has(token) &&
-    /[0-9.-]/.test(token) &&
-    FALLBACK_TASK_ID.test(token)
-  )
-}
 
 function normalizeRelPath(value) {
   if (typeof value !== 'string') return null
@@ -130,17 +120,99 @@ function parseReqDefinitionLine(line) {
   return { id, statement }
 }
 
+function stripDiscoveryFormatting(value) {
+  return value.trim().replace(/^(?:`|\*)+|(?:`|\*)+$/g, '').trim()
+}
+
+function parseDiscoveryStatusToken(token) {
+  const cleaned = stripDiscoveryFormatting(token)
+  if (DISCOVERY_OPEN_TOKEN_RE.test(cleaned)) return 'open'
+  if (DISCOVERY_RESOLVED_TOKEN_RE.test(cleaned)) return 'resolved'
+  return null
+}
+
 function parseDiscoveryEntry(text) {
   const trimmed = text.trim()
   if (!trimmed || PLACEHOLDER_RE.test(trimmed)) return null
-  const classMatch = DISCOVERY_CLASS_RE.exec(trimmed)
-  const kind = classMatch ? classMatch[1].toLowerCase() : null
-  const isOpen = DISCOVERY_OPEN_RE.test(trimmed)
-  const isResolved = !isOpen && DISCOVERY_RESOLVED_RE.test(trimmed)
+
+  let kind = null
+  let status = null
+
+  const classTag = DISCOVERY_CLASS_TAG_RE.exec(trimmed)
+  if (classTag) kind = (classTag[1] ?? classTag[2]).toLowerCase()
+
+  const kvStatus = DISCOVERY_KV_STATUS_RE.exec(trimmed)
+  if (kvStatus) status = parseDiscoveryStatusToken(kvStatus[1])
+
+  if (!status) {
+    const bracketStatus = DISCOVERY_BRACKET_STATUS_RE.exec(trimmed)
+    if (bracketStatus) status = parseDiscoveryStatusToken(bracketStatus[1])
+  }
+
+  for (const parenMatch of trimmed.matchAll(DISCOVERY_PAREN_META_RE)) {
+    const parts = parenMatch[1].split(',').map((part) => stripDiscoveryFormatting(part)).filter(Boolean)
+    for (const part of parts) {
+      const lower = part.toLowerCase()
+      if (!kind && DISCOVERY_KINDS.has(lower)) {
+        kind = lower
+        continue
+      }
+      const parsedStatus = parseDiscoveryStatusToken(part)
+      if (parsedStatus) {
+        if (parsedStatus === 'open' || status === null) status = parsedStatus
+      }
+    }
+  }
+
   return {
     text: trimmed,
     kind,
-    status: isResolved ? 'resolved' : 'open',
+    status: status === 'resolved' ? 'resolved' : 'open',
+  }
+}
+
+function parseDiscoveryTableCells(cells) {
+  const joined = cells.join(' | ').trim()
+  if (!joined || cells.every((c) => !c || PLACEHOLDER_RE.test(c))) return null
+
+  let kind = null
+  let status = null
+  for (const rawCell of cells) {
+    const cleaned = stripDiscoveryFormatting(rawCell)
+    const lower = cleaned.toLowerCase()
+    if (!kind && DISCOVERY_KINDS.has(lower)) {
+      kind = lower
+      continue
+    }
+    const kvClass = /^class:\s*`?(gap|deviation|amendment|follow-up|rethink)`?$/i.exec(cleaned)
+    if (!kind && kvClass) {
+      kind = kvClass[1].toLowerCase()
+      continue
+    }
+    const parsedStatus = parseDiscoveryStatusToken(cleaned)
+    if (parsedStatus) {
+      if (parsedStatus === 'open' || status === null) status = parsedStatus
+      continue
+    }
+    const kvStatus = /^status:\s*`?(open|unresolved|pending|resolved|closed|fixed|recorded|amended|queued|re-?planned|done)`?$/i.exec(cleaned)
+    if (kvStatus) {
+      const parsed = parseDiscoveryStatusToken(kvStatus[1])
+      if (parsed && (parsed === 'open' || status === null)) status = parsed
+    }
+  }
+
+  if (!kind || !status) {
+    const fallback = parseDiscoveryEntry(joined)
+    if (fallback) {
+      if (!kind) kind = fallback.kind
+      if (!status) status = fallback.status
+    }
+  }
+
+  return {
+    text: joined,
+    kind,
+    status: status === 'resolved' ? 'resolved' : 'open',
   }
 }
 
@@ -167,7 +239,8 @@ function parseDesignDoc(file, text, { fromAuthority }) {
     currentDecision = null
   }
 
-  for (const line of lines) {
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const line = lines[lineIdx]
     if (fence) {
       if (new RegExp(`^\\s*${fence.char}{${fence.len},}\\s*$`).test(line)) fence = null
       continue
@@ -213,12 +286,17 @@ function parseDesignDoc(file, text, { fromAuthority }) {
       const decMatch = /^(?:#{3,4}\s+|\*\*)?(D\d+)\b[\s.:—–-]*(.*)$/i.exec(line.trim())
       if (decMatch && !/^\s*\d+\.\s+/.test(line)) {
         flushDecision()
-        currentDecision = { id: decMatch[1].toUpperCase(), optionsCount: 0, recommendedCount: 0 }
+        currentDecision = { id: decMatch[1].toUpperCase(), optionsCount: 0, recommendedCount: 0, optionIndent: null }
         continue
       }
-      if (currentDecision && (/^\s*\d+\.\s+/.test(line) || /^\s*[-*]\s+/.test(line))) {
-        currentDecision.optionsCount += 1
-        if (/\(Recommended\)/i.test(line)) currentDecision.recommendedCount += 1
+      const optionMatch = /^(\s*)(?:\d+\.\s+|[-*]\s+)(.+)$/.exec(line)
+      if (currentDecision && optionMatch) {
+        const indent = optionMatch[1].length
+        if (currentDecision.optionIndent === null) currentDecision.optionIndent = indent
+        if (indent <= currentDecision.optionIndent) {
+          currentDecision.optionsCount += 1
+          if (/\(Recommended\)/i.test(optionMatch[2])) currentDecision.recommendedCount += 1
+        }
       }
       continue
     }
@@ -230,9 +308,17 @@ function parseDesignDoc(file, text, { fromAuthority }) {
       } else if (/^\s*\|(.+)\|\s*$/.test(line)) {
         const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim())
         const isSep = cells.every((c) => /^:?-+:?$/.test(c))
-        const isHeader = /^(?:discovery|finding|item|id)$/i.test(cells[0] ?? '')
+        const nextLine = lines[lineIdx + 1] ?? ''
+        const nextIsSep =
+          /^\s*\|(.+)\|\s*$/.test(nextLine) &&
+          nextLine
+            .trim()
+            .slice(1, -1)
+            .split('|')
+            .every((c) => /^:?-+:?$/.test(c.trim()))
+        const isHeader = nextIsSep || /^(?:discovery|finding|item|id|description)$/i.test(cells[0] ?? '')
         if (!isSep && !isHeader) {
-          const entry = parseDiscoveryEntry(cells.join(' | '))
+          const entry = parseDiscoveryTableCells(cells)
           if (entry) discoveryItems.push(entry)
         }
       }
@@ -313,7 +399,7 @@ function parseDesignDoc(file, text, { fromAuthority }) {
   }
 }
 
-function loadDesignDocs(root, roles, designAuthorities) {
+export function loadDesignDocs(root, roles, designAuthorities = null) {
   const candidates = new Map()
   for (const file of roleFiles(root, roles?.design)) {
     candidates.set(file, { fromRole: true, fromAuthority: false })
@@ -341,29 +427,6 @@ function loadDesignDocs(root, roles, designAuthorities) {
     if (parsed) docs.push(parsed)
   }
   return docs
-}
-
-function batchMembersOf(work) {
-  if (!/^Batch:\s+/i.test(work ?? '')) return []
-  const appliesClauses = [
-    ...work.matchAll(/\bapplies\s+([^;]+?)(?=\s+on\s+branch\b|\s+in\s+worktree\b|,?\s+owning\b|;|\.?\s*$)/gi),
-  ]
-  if (appliesClauses.length > 0) {
-    const members = []
-    const seen = new Set()
-    for (const clause of appliesClauses) {
-      const cleaned = clause[1].replace(/\([^)]*\)/g, '')
-      for (const idMatch of cleaned.matchAll(/`([A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*)`/g)) {
-        const id = idMatch[1]
-        if (id.length >= 2 && !RESERVED_TASK_IDS.has(id) && !seen.has(id)) {
-          seen.add(id)
-          members.push(id)
-        }
-      }
-    }
-    if (members.length > 0) return members
-  }
-  return extractBatchMembers(work)
 }
 
 function extractFallbackRunTaskIds(prompt, knownByUpper) {
@@ -601,6 +664,7 @@ export function readRequirementsBrief({
   taskIds = null,
   rows = [],
   designAuthorities = null,
+  docs = null,
 }) {
   const rawInput = Array.isArray(taskIds) ? taskIds : taskId ? [taskId] : []
   const requestedIds = []
@@ -612,37 +676,37 @@ export function readRequirementsBrief({
   }
   if (requestedIds.length === 0) return emptyRequirements(null)
 
-  const docs = loadDesignDocs(root, roles, designAuthorities)
+  const loadedDocs = Array.isArray(docs) ? docs : loadDesignDocs(root, roles, designAuthorities)
   const rowById = new Map((Array.isArray(rows) ? rows : []).filter((row) => row?.id).map((row) => [row.id, row]))
 
   if (requestedIds.length === 1) {
     const singleId = requestedIds[0]
     const row = rowById.get(singleId)
-    const members = row ? batchMembersOf(row.work) : []
+    const members = row ? extractBatchMembers(row.work) : []
     if (members.length > 0) {
-      const memberBriefs = members.map((memberId) => readSingleTaskBrief(memberId, docs))
+      const memberBriefs = members.map((memberId) => readSingleTaskBrief(memberId, loadedDocs))
       if (memberBriefs.every((brief) => brief.status === 'MISSING')) {
-        const direct = readSingleTaskBrief(singleId, docs)
+        const direct = readSingleTaskBrief(singleId, loadedDocs)
         if (direct.status === 'LOCKED' || direct.status === 'AMBIGUOUS') return direct
       }
       return aggregateTaskBriefs(members, memberBriefs, singleId)
     }
-    return readSingleTaskBrief(singleId, docs)
+    return readSingleTaskBrief(singleId, loadedDocs)
   }
 
   const effectiveIds = []
   const seenEffective = new Set()
   for (const id of requestedIds) {
     const row = rowById.get(id)
-    const members = row ? batchMembersOf(row.work) : []
+    const members = row ? extractBatchMembers(row.work) : []
     for (const expandedId of members.length > 0 ? members : [id]) {
       if (seenEffective.has(expandedId)) continue
       seenEffective.add(expandedId)
       effectiveIds.push(expandedId)
     }
   }
-  if (effectiveIds.length === 1) return readSingleTaskBrief(effectiveIds[0], docs)
-  const tasks = effectiveIds.map((id) => readSingleTaskBrief(id, docs))
+  if (effectiveIds.length === 1) return readSingleTaskBrief(effectiveIds[0], loadedDocs)
+  const tasks = effectiveIds.map((id) => readSingleTaskBrief(id, loadedDocs))
   return aggregateTaskBriefs(effectiveIds, tasks)
 }
 
@@ -659,13 +723,13 @@ export function emptyTicketPlan(taskId = null) {
   }
 }
 
-export function readTicketPlan({ root, roles = {}, taskId = null, designAuthorities = null }) {
+export function readTicketPlan({ root, roles = {}, taskId = null, designAuthorities = null, docs = null }) {
   if (typeof taskId !== 'string' || !taskId || RESERVED_TASK_IDS.has(taskId)) {
     return emptyTicketPlan(null)
   }
-  const docs = loadDesignDocs(root, roles, designAuthorities)
+  const loadedDocs = Array.isArray(docs) ? docs : loadDesignDocs(root, roles, designAuthorities)
   const boundary = taskIdPattern(taskId)
-  const matches = docs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
+  const matches = loadedDocs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
   if (matches.length !== 1) return emptyTicketPlan(taskId)
   const doc = matches[0]
   return {
@@ -686,6 +750,7 @@ export function detectLegacyDesignDocs({
   rows = [],
   unorderedRows = [],
   designAuthorities = null,
+  docs = null,
 }) {
   const activeIds = []
   const seen = new Set()
@@ -699,11 +764,11 @@ export function detectLegacyDesignDocs({
     activeIds.push(row.id)
   }
   if (activeIds.length === 0) return []
-  const docs = loadDesignDocs(root, roles, designAuthorities)
+  const loadedDocs = Array.isArray(docs) ? docs : loadDesignDocs(root, roles, designAuthorities)
   const legacy = []
   for (const taskId of activeIds) {
     const boundary = taskIdPattern(taskId)
-    const matches = docs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
+    const matches = loadedDocs.filter((doc) => doc.authorityClauses.some((entry) => boundary.test(entry.clause)))
     if (matches.length !== 1) continue
     if (matches[0].phase === null) {
       legacy.push({ taskId, path: matches[0].file })

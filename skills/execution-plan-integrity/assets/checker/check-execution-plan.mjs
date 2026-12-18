@@ -22,17 +22,7 @@ export const CAPABILITY_PROFILES = {
   frontend: { uiAudit: true, nonUiAudit: false, fanoutWorktrees: true, devServer: true, testGates: true },
   fullstack: { uiAudit: true, nonUiAudit: true, fanoutWorktrees: true, devServer: true, testGates: true },
 }
-export const AGENT_TIERS = ['advisor', 'light', 'medium', 'careful', 'heavy', 'fable']
-export const AGENT_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
-export const DEFAULT_AGENT_EFFORTS = {
-  advisor: 'medium',
-  light: 'low',
-  medium: 'medium',
-  careful: 'high',
-  heavy: 'xhigh',
-  fable: 'max',
-}
-const AGENT_KEYS = ['tiers', 'packageManager', 'extraRules', 'panel']
+const AGENT_KEYS = ['packageManager', 'extraRules', 'panel']
 export const AGENT_PANEL_KEYS = ['challengeModels']
 export const OPENCODE_MODEL_REF_PATTERN = /^[^\s/#]+(?:\/[^\s/#]+)+(?:#[^\s/#]+)?$/
 export const WORKFLOW_KEYS = ['yolo', 'inline', 'maxVerifyRetries', 'maxRethinks']
@@ -44,6 +34,9 @@ export const DEFAULT_WORKFLOW = {
 }
 export const CANONICAL_PLAN_PATH = 'docs/execution-plan.md'
 export const CANONICAL_WORD_LIMIT = 10000
+const ALLOWED_CANONICAL_H2 = /^decisions in force$/i
+const LOCAL_MACHINE_PATH_RE = /(?:^|[\s`("'])(?:\/Users\/|\/home\/|[A-Za-z]:\\)/
+const SESSION_SCRATCH_RE = /\bcwd\s+(?:\/|[A-Za-z]:\\)|\bsubstep:\s*\S/i
 const LOCAL_IMPLEMENTATION_GLOBS = [
   '**/check-execution-plan.{js,mjs,cjs,ts}',
   '**/execution-register.{js,mjs,cjs,ts}',
@@ -223,26 +216,6 @@ function readAgents(config) {
       throw new Error('agents.extraRules must be an array of non-empty strings.')
     }
   }
-  if (raw.tiers !== undefined) {
-    if (!raw.tiers || typeof raw.tiers !== 'object' || Array.isArray(raw.tiers)) {
-      throw new Error('agents.tiers must be an object.')
-    }
-    for (const [tier, tierConfig] of Object.entries(raw.tiers)) {
-      if (!AGENT_TIERS.includes(tier)) throw new Error(`Unknown agent tier: ${tier}`)
-      if (!tierConfig || typeof tierConfig !== 'object' || Array.isArray(tierConfig)) {
-        throw new Error(`agents.tiers.${tier} must be an object.`)
-      }
-      for (const key of Object.keys(tierConfig)) {
-        if (key !== 'effort') throw new Error(`Unknown key in agents.tiers.${tier}: ${key}`)
-      }
-      if (!Object.prototype.hasOwnProperty.call(tierConfig, 'effort')) {
-        throw new Error(`agents.tiers.${tier}.effort is required.`)
-      }
-      if (typeof tierConfig.effort !== 'string' || !AGENT_EFFORT_LEVELS.includes(tierConfig.effort)) {
-        throw new Error(`Invalid effort for agents.tiers.${tier}: ${String(tierConfig.effort)}`)
-      }
-    }
-  }
   if (raw.panel !== undefined) {
     if (!raw.panel || typeof raw.panel !== 'object' || Array.isArray(raw.panel)) {
       throw new Error('agents.panel must be an object.')
@@ -254,12 +227,17 @@ function readAgents(config) {
       if (!Array.isArray(raw.panel.challengeModels)) {
         throw new Error('agents.panel.challengeModels must be an array of OpenCode model references.')
       }
+      const seenModels = new Set()
       for (const entry of raw.panel.challengeModels) {
         if (typeof entry !== 'string' || !OPENCODE_MODEL_REF_PATTERN.test(entry)) {
           throw new Error(
             `Invalid OpenCode model reference in agents.panel.challengeModels: ${String(entry)} (expected providerID/modelID or providerID/modelID#variant).`,
           )
         }
+        if (seenModels.has(entry)) {
+          throw new Error(`Duplicate OpenCode model reference in agents.panel.challengeModels: ${entry}.`)
+        }
+        seenModels.add(entry)
       }
     }
   }
@@ -351,6 +329,71 @@ export function measureCanonicalText(text) {
   return { words: wordCount(text), registerWords: wordCount(register) }
 }
 
+export function checkCanonicalStructure(text, source = CANONICAL_PLAN_PATH) {
+  const findings = []
+  const start = text.indexOf(REGISTER_START)
+  const end = text.indexOf(REGISTER_END)
+  const outside =
+    start !== -1 && end > start
+      ? `${text.slice(0, start)}\n${text.slice(end + REGISTER_END.length)}`
+      : text
+
+  let h1Count = 0
+  let decisionsH2Count = 0
+  let inDecisions = false
+  let fence = null
+  for (const line of outside.split(/\r?\n/)) {
+    if (fence) {
+      if (new RegExp(`^\\s*${fence.char}{${fence.len},}\\s*$`).test(line)) fence = null
+      continue
+    }
+    const fenceOpen = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (fenceOpen && (fenceOpen[1][0] === '~' || !line.slice(fenceOpen[0].length).includes('`'))) {
+      fence = { char: fenceOpen[1][0], len: fenceOpen[1].length }
+      continue
+    }
+    const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line)
+    if (!heading) continue
+    const level = heading[1].length
+    const title = heading[2].trim()
+    if (level === 1) {
+      h1Count += 1
+      inDecisions = false
+    } else if (level === 2) {
+      if (ALLOWED_CANONICAL_H2.test(title)) {
+        decisionsH2Count += 1
+        inDecisions = true
+      } else {
+        inDecisions = false
+        findings.push(
+          `${source} contains forbidden section heading "## ${title}"; outside the register only one H1 and optional "## Decisions in Force" are permitted`,
+        )
+      }
+    } else if (!inDecisions) {
+      findings.push(
+        `${source} contains unexpected heading "${heading[1]} ${title}" outside "## Decisions in Force"`,
+      )
+    }
+  }
+  if (h1Count > 1) {
+    findings.push(`${source} contains ${h1Count} H1 headings; expected at most one`)
+  }
+  if (decisionsH2Count > 1) {
+    findings.push(`${source} repeats "## Decisions in Force" ${decisionsH2Count} times; expected at most once`)
+  }
+
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
+    if (LOCAL_MACHINE_PATH_RE.test(line)) {
+      findings.push(`${source} line ${index + 1} contains a machine-local absolute path; keep canonical plans repository-relative`)
+    }
+    if (SESSION_SCRATCH_RE.test(line)) {
+      findings.push(`${source} line ${index + 1} contains session scratch state (cwd/substep); never store transient session notes in the canonical plan`)
+    }
+  }
+
+  return findings
+}
+
 export function checkExecutionProject({ root = process.cwd(), configPath = DEFAULT_CONFIG } = {}) {
   const findings = []
   let config
@@ -420,6 +463,7 @@ export function checkExecutionProject({ root = process.cwd(), configPath = DEFAU
   if (words > CANONICAL_WORD_LIMIT) {
     findings.push(`${config.canonical} has ${formatCount(words)} words; the canonical document must stay within ${formatCount(CANONICAL_WORD_LIMIT)} words`)
   }
+  findings.push(...checkCanonicalStructure(canonicalText, config.canonical))
   const register = parseExecutionRegisterText(canonicalText, config.canonical)
   findings.push(...register.findings)
   findings.push(...checkCompletionProofs({

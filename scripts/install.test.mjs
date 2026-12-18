@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { OPENCODE_BODY_REPLACEMENTS, commandPlan, install, toOpenCodeAgents } from './install.mjs'
+import { commandPlan, install, validateOpenCodeAgent } from './install.mjs'
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'install.mjs')
 const temporaryRoots = []
@@ -25,23 +25,60 @@ function write(root, path, text) {
   writeFileSync(join(root, path), text)
 }
 
-const DEMO_ADVISOR_AGENT =
-  '---\nname: carapace-advisor\nmodel: inherit\ndescription: Advisor.\ntools: Read, Glob, Grep, Bash\n---\n\n' +
-  "3. **Model inheritance (`D-MODEL-INHERIT`)**: You inherit the orchestrator's live model via `model: inherit`. " +
-  'Any copy-ready orchestration prompt you emit must tell the orchestrator to spawn `carapace:*` agents **without** an Agent `model` parameter (omit it entirely) so workers inherit the orchestrator session model.\n'
+const DEMO_ADVISOR_AGENT = `---
+description: Advisor.
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
 
-const DEMO_HEAVY_AGENT =
-  '---\nname: carapace-heavy\nmodel: inherit\ndescription: Heavy.\ntools: Read, Write, Edit, Bash, Glob, Grep\n---\n\n' +
-  "- **Model inheritance & no re-delegation**: You run on the orchestrator's live model via frontmatter `model: inherit`. " +
-  'Your tool allowlist excludes `Agent`, so re-delegation is impossible.\n'
+You inherit the orchestrator's live model because OpenCode subagents inherit the parent session model.
+`
+
+const DEMO_CHALLENGER_AGENT = `---
+description: Challenger.
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+
+Read-only proof-only adversarial challenger.
+`
+
+const DEMO_HEAVY_AGENT = `---
+description: Heavy.
+mode: subagent
+permissions:
+  - action: subagent
+    resource: "*"
+    effect: deny
+---
+
+You inherit the orchestrator's live model because OpenCode subagents inherit the parent session model.
+`
 
 function demo() {
   const root = temporaryRoot()
   const checkout = join(root, 'checkout')
-  write(checkout, 'skills/carapace/SKILL.md', '---\nname: carapace\ndescription: Orchestrates flow.\n---\n\n# Carapace\n\nTask from the user: $ARGUMENTS\n\nRun `node <carapace-skill-path>/assets/status.mjs --prompt "<$ARGUMENTS>"`.\n')
+  write(
+    checkout,
+    'skills/carapace/SKILL.md',
+    '---\nname: carapace\ndescription: Orchestrates flow.\n---\n\n# Carapace\n\nTask from the user: $ARGUMENTS\n',
+  )
   write(checkout, 'skills/carapace/assets/status.mjs', 'export {}\n')
   write(checkout, 'skills/carapace/assets/.DS_Store', 'system\n')
   write(checkout, 'agents/carapace-advisor.md', DEMO_ADVISOR_AGENT)
+  write(checkout, 'agents/carapace-challenger.md', DEMO_CHALLENGER_AGENT)
   write(checkout, 'agents/carapace-heavy.md', DEMO_HEAVY_AGENT)
   return {
     checkout,
@@ -49,18 +86,16 @@ function demo() {
   }
 }
 
-test('commandPlan defaults to opencode, parses --replace and --target, and rejects unknown flags/targets', () => {
-  assert.deepEqual(commandPlan([]), { replace: false, targets: ['opencode'] })
-  assert.deepEqual(commandPlan(['--replace']), { replace: true, targets: ['opencode'] })
-  assert.deepEqual(commandPlan(['--target', 'opencode']), { replace: false, targets: ['opencode'] })
-  assert.deepEqual(commandPlan(['--target', 'all', '--replace']), { replace: true, targets: ['opencode'] })
-  assert.throws(() => commandPlan(['--force']), /Usage: node scripts\/install\.mjs/)
-  assert.throws(() => commandPlan(['--target', 'claude']), /Usage: node scripts\/install\.mjs/)
-  assert.throws(() => commandPlan(['--target', 'vscode']), /Usage: node scripts\/install\.mjs/)
-  assert.throws(() => commandPlan(['--replace', '--replace']), /Usage: node scripts\/install\.mjs/)
+test('commandPlan accepts only bare or --replace and rejects legacy --target or unknown flags (REQ-NC-4)', () => {
+  assert.deepEqual(commandPlan([]), { replace: false })
+  assert.deepEqual(commandPlan(['--replace']), { replace: true })
+  assert.throws(() => commandPlan(['--force']), /Usage: node scripts\/install\.mjs \[--replace\]/)
+  assert.throws(() => commandPlan(['--target', 'opencode']), /Usage: node scripts\/install\.mjs \[--replace\]/)
+  assert.throws(() => commandPlan(['--target', 'all']), /Usage: node scripts\/install\.mjs \[--replace\]/)
+  assert.throws(() => commandPlan(['--replace', '--replace']), /Usage: node scripts\/install\.mjs \[--replace\]/)
 })
 
-test('the default install populates OpenCode drop-in skills, agents, and command, and a second run reports current', () => {
+test('the default install populates OpenCode drop-in skills, native V2 agents, and command, and a second run reports current', () => {
   const { checkout, opencodeHome } = demo()
   const first = install({ checkout, opencodeHome })
   assert.deepEqual(first.map((r) => [r.target, r.action]), [
@@ -70,6 +105,7 @@ test('the default install populates OpenCode drop-in skills, agents, and command
   assert.deepEqual(readdirSync(join(opencodeHome, 'skills')).sort(), ['carapace'])
   assert.deepEqual(readdirSync(join(opencodeHome, 'agents')).sort(), [
     'carapace-advisor.md',
+    'carapace-challenger.md',
     'carapace-heavy.md',
   ])
   assert.deepEqual(readdirSync(join(opencodeHome, 'commands')), ['carapace.md'])
@@ -87,7 +123,7 @@ test('the default install populates OpenCode drop-in skills, agents, and command
   ])
 })
 
-test('CLI defaults to OpenCode using OPENCODE_CONFIG_HOME without requiring .claude-plugin/plugin.json', () => {
+test('CLI installs to OPENCODE_CONFIG_HOME with all 3 skills and 7 native OpenCode V2 agents', () => {
   const root = temporaryRoot()
   const env = {
     ...process.env,
@@ -101,6 +137,7 @@ test('CLI defaults to OpenCode using OPENCODE_CONFIG_HOME without requiring .cla
   assert.match(first.stdout, /\[opencode\] Installed execution-plan-integrity /)
   assert.match(first.stdout, /\[opencode\] Installed app-slop-audit /)
   assert.match(first.stdout, /\[opencode\] Installed carapace-advisor /)
+  assert.match(first.stdout, /\[opencode\] Installed carapace-challenger /)
   assert.deepEqual(readdirSync(join(env.OPENCODE_CONFIG_HOME, 'skills')).sort(), [
     'app-slop-audit',
     'carapace',
@@ -109,41 +146,75 @@ test('CLI defaults to OpenCode using OPENCODE_CONFIG_HOME without requiring .cla
   assert.deepEqual(readdirSync(join(env.OPENCODE_CONFIG_HOME, 'agents')).sort(), [
     'carapace-advisor.md',
     'carapace-careful.md',
+    'carapace-challenger.md',
     'carapace-fable.md',
     'carapace-heavy.md',
     'carapace-light.md',
     'carapace-medium.md',
   ])
   assert.deepEqual(readdirSync(join(env.OPENCODE_CONFIG_HOME, 'commands')), ['carapace.md'])
+  assert.equal(existsSync(join(env.OPENCODE_CONFIG_HOME, 'skills', 'carapace', 'agents')), false)
 
-  const second = run('--target', 'opencode')
+  const second = run()
   assert.equal(second.status, 0, second.stderr)
   assert.match(second.stdout, /\[opencode\] carapace at .* already matches this checkout/)
 
   assert.equal(run('--bad-flag').status, 2)
+  assert.equal(run('--target', 'opencode').status, 2)
 })
 
-test('opencode agent output drops legacy fields and permissions deny re-delegation', () => {
-  const { checkout, opencodeHome } = demo()
-  install({ checkout, opencodeHome })
+test('validateOpenCodeAgent enforces native OpenCode V2 frontmatter and fails before writing to disk (REQ-NC-4)', () => {
+  const badCases = [
+    [
+      'legacy model: inherit frontmatter',
+      'carapace-heavy',
+      '---\nmodel: inherit\ndescription: Heavy.\nmode: subagent\npermissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\n\nBody.\n',
+      /forbidden legacy frontmatter/,
+    ],
+    [
+      'legacy tools: frontmatter',
+      'carapace-heavy',
+      '---\ndescription: Heavy.\ntools: Read\nmode: subagent\npermissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\n\nBody.\n',
+      /forbidden legacy frontmatter/,
+    ],
+    [
+      'missing mode: subagent',
+      'carapace-heavy',
+      '---\ndescription: Heavy.\npermissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\n\nBody.\n',
+      /must declare mode: subagent/,
+    ],
+    [
+      'missing subagent deny permission',
+      'carapace-heavy',
+      '---\ndescription: Heavy.\nmode: subagent\npermissions: []\n---\n\nBody.\n',
+      /must deny subagent/,
+    ],
+    [
+      'challenger missing edit deny permission',
+      'carapace-challenger',
+      '---\ndescription: Challenger.\nmode: subagent\npermissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\n\nBody.\n',
+      /must deny edit/,
+    ],
+    [
+      'legacy carapace:* reference in body',
+      'carapace-heavy',
+      '---\ndescription: Heavy.\nmode: subagent\npermissions:\n  - action: subagent\n    resource: "*"\n    effect: deny\n---\n\nNever spawn carapace:*.\n',
+      /non-OpenCode legacy references/,
+    ],
+  ]
 
-  const source = readFileSync(join(checkout, 'agents/carapace-heavy.md'), 'utf8')
-  assert.match(source, /^model: inherit$/m)
-  const worker = readFileSync(join(opencodeHome, 'agents', 'carapace-heavy.md'), 'utf8')
-  assert.doesNotMatch(worker, /^(name|model|tools):/m)
-  assert.doesNotMatch(worker, /mcp__carapace__step|model: inherit|via frontmatter/)
-  assert.match(worker, /^mode: subagent$/m)
-  assert.match(worker, /action: subagent/)
-  assert.match(worker, /effect: deny/)
-  assert.match(worker, /because OpenCode subagents inherit the parent session model/)
-  assert.match(worker, /OpenCode permissions deny the `subagent` action, so re-delegation is impossible\./)
+  for (const [label, name, content, pattern] of badCases) {
+    assert.throws(
+      () => validateOpenCodeAgent({ name, file: `${name}.md`, path: `agents/${name}.md`, content: Buffer.from(content) }),
+      pattern,
+      `validateOpenCodeAgent must reject ${label}`,
+    )
 
-  const advisor = readFileSync(join(opencodeHome, 'agents', 'carapace-advisor.md'), 'utf8')
-  assert.doesNotMatch(advisor, /^(name|model|tools):/m)
-  assert.doesNotMatch(advisor, /model: inherit/)
-  assert.match(advisor, /action: edit/)
-  assert.match(advisor, /action: subagent/)
-  assert.match(advisor, /without\*\* a `model` override/)
+    const { checkout, opencodeHome } = demo()
+    write(checkout, `agents/${name}.md`, content)
+    assert.throws(() => install({ checkout, opencodeHome }), pattern, `install must reject ${label}`)
+    assert.equal(existsSync(opencodeHome), false, `install must not create opencodeHome on ${label}`)
+  }
 })
 
 test('opencode command, agents, and skills are replace-gated and installed copies stay independent', () => {
@@ -177,58 +248,12 @@ test('opencode command, agents, and skills are replace-gated and installed copie
   assert.deepEqual(current.map((result) => result.action), ['current', 'current'])
 })
 
-test('opencode agent transform fails loudly when any OPENCODE_BODY_REPLACEMENTS entry matches zero times (REQ-RW-11)', () => {
-  assert.equal(OPENCODE_BODY_REPLACEMENTS.length, 4)
-
-  const assertUnmatchedError = (fn, expectedPhrases) => {
-    assert.throws(fn, (error) => {
-      assert.ok(error instanceof Error)
-      assert.match(error.message, /unmatched OPENCODE_BODY_REPLACEMENTS/)
-      for (const phrase of expectedPhrases) {
-        assert.ok(error.message.includes(phrase), `expected error to include unmatched phrase: ${phrase}`)
-      }
-      return true
-    })
-  }
-
-  for (const [from] of OPENCODE_BODY_REPLACEMENTS) {
-    const mutatedAdvisor = DEMO_ADVISOR_AGENT.replaceAll(from, 'altered upstream phrase.')
-    const mutatedHeavy = DEMO_HEAVY_AGENT.replaceAll(from, 'altered upstream phrase.')
-    const agents = [
-      {
-        name: 'carapace-advisor',
-        file: 'carapace-advisor.md',
-        path: 'agents/carapace-advisor.md',
-        content: Buffer.from(mutatedAdvisor, 'utf8'),
-      },
-      {
-        name: 'carapace-heavy',
-        file: 'carapace-heavy.md',
-        path: 'agents/carapace-heavy.md',
-        content: Buffer.from(mutatedHeavy, 'utf8'),
-      },
-    ]
-
-    assertUnmatchedError(() => toOpenCodeAgents(agents), [from])
-
-    const { checkout, opencodeHome } = demo()
-    write(checkout, 'agents/carapace-advisor.md', mutatedAdvisor)
-    write(checkout, 'agents/carapace-heavy.md', mutatedHeavy)
-    assertUnmatchedError(() => install({ checkout, opencodeHome }), [from])
-    assert.equal(existsSync(opencodeHome), false)
-  }
-
-  assertUnmatchedError(
-    () => toOpenCodeAgents([]),
-    OPENCODE_BODY_REPLACEMENTS.map(([from]) => from),
-  )
-})
-
-test('real checkout agents keep D-MODEL-INHERIT frontmatter, remove mcp__carapace__step, and pass OpenCode transform', () => {
+test('real checkout ships 7 native OpenCode V2 agents with zero legacy Claude/pstack leaks (REQ-NC-2, REQ-NC-3)', () => {
   const checkoutRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
   const expectedFiles = [
     'carapace-advisor.md',
     'carapace-careful.md',
+    'carapace-challenger.md',
     'carapace-fable.md',
     'carapace-heavy.md',
     'carapace-light.md',
@@ -241,15 +266,19 @@ test('real checkout agents keep D-MODEL-INHERIT frontmatter, remove mcp__carapac
     const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(content)
     assert.ok(match, `${file} must have YAML frontmatter`)
     const [, frontmatter, body] = match
-    assert.match(frontmatter, /^model: inherit$/m, `${file} must keep model: inherit`)
-    assert.doesNotMatch(frontmatter, /^effort:/m, `${file} must omit frontmatter effort:`)
-    assert.doesNotMatch(content, /mcp__carapace__step/, `${file} must not reference Claude-only mcp__carapace__step`)
-    const toolsLine = /^tools:\s*(.+)$/m.exec(frontmatter)?.[1] ?? ''
-    assert.ok(toolsLine.length > 0, `${file} must declare tools:`)
-    assert.doesNotMatch(toolsLine, /\bAgent\b/, `${file} tools: must exclude Agent`)
-    assert.doesNotMatch(content, /Always use `pnpm`/i, `${file} must not hardcode Always use \`pnpm\``)
-    if (file !== 'carapace-advisor.md') {
+    assert.doesNotMatch(frontmatter, /^(name|model|tools|effort):/m, `${file} must be native OpenCode V2 without legacy frontmatter`)
+    assert.match(frontmatter, /^mode: subagent$/m, `${file} must declare mode: subagent`)
+    assert.match(frontmatter, /action: subagent/, `${file} must deny subagent`)
+    assert.match(frontmatter, /effect: deny/)
+    if (file === 'carapace-advisor.md' || file === 'carapace-challenger.md') {
+      assert.match(frontmatter, /action: edit/, `${file} must deny edit`)
+    }
+    assert.doesNotMatch(content, /mcp__carapace__step|model: inherit|carapace:\*|worker\.md|Always use `pnpm`/i, `${file} must have zero legacy/leaked prose`)
+    if (file !== 'carapace-advisor.md' && file !== 'carapace-challenger.md') {
       assert.ok(body.includes('agents.packageManager'), `${file} must honor agents.packageManager`)
+      assert.match(body, /The bar in the brief is the whole bar/i, `${file} must keep scope bar rule`)
+      assert.match(body, /report pre-existing base problems in one line/i, `${file} must keep base-problem rule`)
+      assert.match(body, /During `execute`.*never.*write `<completionProofs\.directory>\/<STEP>\.json`/i, `${file} must enforce execute/verify proof boundary`)
     }
   }
 
@@ -261,16 +290,10 @@ test('real checkout agents keep D-MODEL-INHERIT frontmatter, remove mcp__carapac
   ])
   assert.deepEqual(readdirSync(join(opencodeHome, 'agents')).sort(), expectedFiles)
   for (const file of expectedFiles) {
-    const transformed = readFileSync(join(opencodeHome, 'agents', file), 'utf8')
-    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(transformed)?.[1] ?? ''
-    assert.doesNotMatch(frontmatter, /^(name|model|tools|effort):/m, `OpenCode ${file} must strip legacy frontmatter`)
-    assert.match(frontmatter, /^mode: subagent$/m)
-    assert.match(transformed, /action: subagent/)
-    assert.match(transformed, /effect: deny/)
-    assert.doesNotMatch(transformed, /mcp__carapace__step|model: inherit|Always use `pnpm`/i)
-    if (file !== 'carapace-advisor.md') {
-      assert.match(transformed, /The bar in the brief is the whole bar/i, `OpenCode ${file} must keep worker.md scope bar rule`)
-      assert.match(transformed, /report pre-existing base problems in one line/i, `OpenCode ${file} must keep base-problem rule`)
-    }
+    assert.equal(
+      readFileSync(join(opencodeHome, 'agents', file), 'utf8'),
+      readFileSync(join(checkoutRoot, 'agents', file), 'utf8'),
+      `installed ${file} must match native V2 source verbatim`,
+    )
   }
 })

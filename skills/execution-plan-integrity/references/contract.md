@@ -47,44 +47,50 @@ The state vocabulary is closed:
 
 | State | Meaning | Required evidence |
 | --- | --- | --- |
-| `DONE` | Completed under the repository's evidence standard and semantic closure protocol. | Completion date and matching closure proof. |
+| `DONE` | Completed under the repository's evidence standard and semantic closure protocol. | Completion date and matching closure proof (`Work` summary `<= 60` words). |
 | `NOW` | The single current task, which may be a batch. | Scope and completion boundary. |
 | `QUEUED` | Ordered after `NOW`. | Scope and source. |
-| `OPEN` | Known work with no authorized position. | Owner or decision needed. |
-| `DEFERRED` | Intentionally inactive. | Explicit trigger or decision that reactivates it. |
+| `DEFERRED` | Intentionally inactive or awaiting an explicit decision/trigger. | Explicit trigger or decision that reactivates it. |
 
-`IDLE` is deliberately not a task-row state. It describes the register, while unresolved tasks retain the
-more informative `OPEN` or `DEFERRED` state.
+`IDLE` is deliberately not a task-row state. It describes the register, while inactive tasks retain the
+`DEFERRED` state.
 
 The `NOW` pointer has exactly three valid forms:
 
 - a stable task ID when exactly one ordered row is `NOW`; every ordered row before it is `DONE` and every
   row after it is `QUEUED`, except that the members of a batch that is `NOW` may also be `DONE`;
-- `IDLE` when no ordered work remains unfinished, no row is `NOW`, and at least one unordered `OPEN` or
-  `DEFERRED` task remains, but no task is currently authorized and executable; or
-- `NONE` only when every ordered row is `DONE`, no row is `NOW` or `QUEUED`, and no unordered `OPEN` or
-  `DEFERRED` task remains.
+- `IDLE` when no ordered work remains unfinished, no row is `NOW`, and at least one unordered `DEFERRED`
+  task remains, with no task currently authorized and executable; or
+- `NONE` only when every ordered row is `DONE`, no row is `NOW` or `QUEUED`, and no unordered `DEFERRED`
+  task remains.
 
 `IDLE` requires exactly one single-line `IDLE REASON` and one single-line `RESUME WHEN` field inside the
 register. The first explains the present absence of an executable task; the second names an observable
 decision, event, or dependency change that permits work to resume. Together they must name at least one
-backticked stable ID from the remaining `OPEN` or `DEFERRED` rows. Placeholder text is invalid. These
+backticked stable ID from the remaining `DEFERRED` rows. Placeholder text is invalid. These
 fields are forbidden under an active task pointer or `NONE`.
 
 ## Canonical register
 
-The live register is bounded by exact markers:
+The canonical document (`docs/execution-plan.md`) follows one fixed skeleton:
+
+- `<!-- execution-role: canonical -->`
+- At most one H1 (`# Execution Plan`)
+- At most one optional H2 outside the register: `## Decisions in Force` (never `## Working notes`, `## Branch map`, `## Coordination protocol`, `## Mission`, or other ad-hoc sections; never machine-local absolute paths like `/Users/...` or session scratch like `cwd`/`substep:`)
+- The live register bounded by exact markers (with optional `<!-- ordered-queue -->` and `<!-- deferred-backlog -->` divider comments separating the ordered table from the deferred table):
 
 ```markdown
 <!-- execution-register:start -->
 
 `NOW`: `AUTH-STRUCT-TABLES`
 
+<!-- ordered-queue -->
 | Order | ID | Kind | State | Work and completion boundary | Source or evidence |
 | ---: | --- | --- | --- | --- | --- |
 | 1 | `AUTH-STRUCT-SERVER-FIRST` | `IMPLEMENTATION` | `DONE` | ... | Completed 2026-09-18; closure proof. |
 | 2 | `AUTH-STRUCT-TABLES` | `IMPLEMENTATION` | `NOW` | ... | Audit finding 5.2. |
 
+<!-- deferred-backlog -->
 | ID | Kind | State | Work | Trigger or owner |
 | --- | --- | --- | --- | --- |
 | `GATE-RTL` | `VALIDATION` | `DEFERRED` | ... | Revisit only by maintainer decision. |

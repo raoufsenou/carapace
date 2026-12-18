@@ -53,10 +53,15 @@ of them is taste.
   stock avatars, an example company, a count nothing counts.
 - Controls that look live and do nothing: a button without a handler, a link to `#`, a menu item that
   opens nothing, a setting nothing reads.
-- Filler and AI-writing copy tells: a welcome that says nothing, filler taglines, vague superlatives
-  ("seamless", "crucial", "powerful", "vibrant"), `"not just X, but Y"` constructions, chatbot empty states
-  that apologise instead of offering the action that fills them, decorative emojis used as ornament, and
-  descriptions that would fit any app.
+- Filler and AI-writing copy tells (`unslop`): a welcome that says nothing, filler taglines, trailing `-ing`
+  filler phrases (`ensuring...`, `highlighting...`), vague attributions (`industry standard`, `experts say`),
+  banned AI vocabulary (`additionally`, `crucial`, `delve`, `enhance`, `foster`, `landscape`, `pivotal`,
+  `showcase`, `testament`, `underscore`, `vibrant`, `seamless`, `powerful`), copula dodging (`serves as`,
+  `boasts`, `features`), `"not just X, but Y"` constructions, forced rule-of-three lists, em-dash and
+  parenthetical crutches, bold-label restatements, abstract metaphor nouns (`substrate`, `wedge`, `vector`,
+  `nexus`, `primitive`, `harness`, `surface`, `scaffolding`, `paradigm`, `ratchet`, `north star`,
+  `flywheel`), chatbot empty states/openers/closers that apologise instead of offering the action that fills
+  them, decorative emojis used as ornament, and generic sentences that would fit any app.
 - Claims the app does not back: "secure", "real-time", "AI-powered", or a badge, a status, or a figure
   that nothing measures.
 - Decoration with no job: gradients, glows, glass, emoji or icons as ornament, an animation on everything,

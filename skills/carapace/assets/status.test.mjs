@@ -15,6 +15,7 @@ import {
 import { detectAppProfile } from './app-profile.mjs'
 import { resolveAgents, resolveCapabilities } from './config.mjs'
 import { analyzeFanoutReadiness } from './fanout.mjs'
+import { auditWorktrees } from './git.mjs'
 import { evaluatePromptConflicts, hasInlineFlag, optionCapability, parseInlineFlag, parsePromptAction, parseYoloFlag } from './prompt.mjs'
 import { readRequirementsBrief, targetTaskId, targetTaskIds } from './requirements.mjs'
 
@@ -51,17 +52,13 @@ test('commandPlan parses --root, --config, --json, --check, and --prompt and rej
     check: true,
     prompt: 'run in parallel',
   })
-  assert.deepEqual(commandPlan(['--no-yolo']), {
-    root: process.cwd(),
-    configPath: '.execution-plan-integrity.json',
-    yolo: false,
-  })
+  assert.throws(() => commandPlan(['--no-yolo']), /Usage: node status\.mjs/)
   assert.deepEqual(commandPlan(['--discuss']), {
     root: process.cwd(),
     configPath: '.execution-plan-integrity.json',
     yolo: false,
   })
-  assert.deepEqual(commandPlan(['--no-yolo', '--yolo']), {
+  assert.deepEqual(commandPlan(['--discuss', '--yolo']), {
     root: process.cwd(),
     configPath: '.execution-plan-integrity.json',
     yolo: true,
@@ -660,7 +657,7 @@ test('documented menu and report commands do not collide with an active NOW', ()
     '- None.',
   ].join('\n'))
 
-  for (const prompt of ['preempt ACTIVE-STEP: switch', 'plan ', 'report web', 'advise', 'next', 'prompt', 'verify', 'run ACTIVE-STEP --no-yolo', 'lock in the requirements for ACTIVE-STEP']) {
+  for (const prompt of ['preempt ACTIVE-STEP: switch', 'plan ', 'report web', 'advise', 'next', 'prompt', 'verify', 'run ACTIVE-STEP --discuss', 'lock in the requirements for ACTIVE-STEP']) {
     const status = readCarapaceStatus({ root, prompt })
     assert.deepEqual(status.preflight.conflicts.map((conflict) => conflict.kind), [], `${prompt} must not conflict`)
   }
@@ -1708,11 +1705,32 @@ test('core retains pre-canonical capabilities, syncs promoted Recommended labels
   const writeAcceptedAudit = (root, audit, target) => {
     write(
       root,
+      `docs/audit/${audit}/${target}/config.json`,
+      JSON.stringify({
+        app: target,
+        severities: { high: 'Blocking', medium: 'Important', low: 'Minor' },
+        areas: [{ letter: 'A', name: 'Core', covers: 'Core' }],
+      }),
+    )
+    write(
+      root,
       `docs/audit/${audit}/${target}/v1.json`,
       JSON.stringify({
         date: '2026-10-15',
         commit: '1111111',
-        raised: [{ id: 'A1', title: 'Issue' }],
+        scope: 'Full scope',
+        report: `docs/audit/${audit}/${target}/reports/v1/review.html`,
+        raised: [
+          {
+            id: 'A1',
+            title: 'Issue',
+            kind: 'defect',
+            severity: 'high',
+            where: 'Core',
+            problem: 'Broken behavior.',
+            proposal: 'Fix it.',
+          },
+        ],
       }),
     )
     write(
@@ -1720,7 +1738,8 @@ test('core retains pre-canonical capabilities, syncs promoted Recommended labels
       `docs/audit/${audit}/${target}/v1-verdicts.json`,
       JSON.stringify({
         date: '2026-10-15',
-        decisions: [{ finding: 'A1', verdict: 'accepted' }],
+        by: 'the maintainer',
+        decisions: [{ finding: 'A1', verdict: 'accepted', doneWhen: 'Fixed and covered by a test.' }],
       }),
     )
   }
@@ -2589,7 +2608,7 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   )
   commitAll(noYoloRoot, 'init --no-yolo fixture')
 
-  // Default is discuss (yolo: false, inline: true); --yolo opts in, --discuss and --no-yolo force off.
+  // Default is discuss (yolo: false, inline: true); --yolo opts in, --discuss forces off, removed --no-yolo is rejected.
   const nyDefault = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1'])
   assert.equal(nyDefault.gate.yolo, false)
   assert.equal(nyDefault.gate.yoloSource, 'config')
@@ -2606,16 +2625,15 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   assert.ok(nyYolo.preflight.warnings.some((w) => w.kind === 'requirements-not-locked'))
 
   for (const prompt of ['run NY-1', 'NY-1']) {
-    for (const flag of ['--discuss', '--no-yolo']) {
-      const nyStrict = runStatusJson(noYoloRoot, ['--prompt', prompt, flag])
-      assert.equal(nyStrict.gate.yolo, false)
-      assert.equal(nyStrict.gate.yoloSource, 'flag')
-      assert.equal(nyStrict.preflight.hasConflict, true)
-      const reqConflict = nyStrict.preflight.conflicts.find((c) => c.kind === 'requirements-not-locked')
-      assert.ok(reqConflict)
-      assert.equal(reqConflict.options[0].command, '/carapace plan NY-1')
-    }
+    const nyStrict = runStatusJson(noYoloRoot, ['--prompt', prompt, '--discuss'])
+    assert.equal(nyStrict.gate.yolo, false)
+    assert.equal(nyStrict.gate.yoloSource, 'flag')
+    assert.equal(nyStrict.preflight.hasConflict, true)
+    const reqConflict = nyStrict.preflight.conflicts.find((c) => c.kind === 'requirements-not-locked')
+    assert.ok(reqConflict)
+    assert.equal(reqConflict.options[0].command, '/carapace plan NY-1')
   }
+  assert.notEqual(runCli(CLI, ['--root', noYoloRoot, '--no-yolo']).status, 0)
 
   write(noYoloRoot, 'docs/ny-design.md', designDoc(['NY-1'], [['REQ-NY-1', 'Strict gate holds']]))
   const nyLocked = runStatusJson(noYoloRoot, ['--prompt', 'run NY-1', '--discuss'])
@@ -2788,16 +2806,8 @@ test('end-to-end CLI fixture validation covers dogfood root, docs-only, backend,
   assert.notEqual(runCli(CHECKER_CLI, ['--root', jsoncRoot]).status, 0)
 })
 
-test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRules, fallback vs --check, and zero capability conflict (REQ-AC-3)', () => {
+test('resolveAgents and status.mjs surface packageManager, extraRules, panel, reject removed agents.tiers on --check, and raise zero capability conflict (REQ-PGL-4)', () => {
   const defaultExpected = {
-    tiers: {
-      advisor: { effort: 'medium', source: 'default' },
-      light: { effort: 'low', source: 'default' },
-      medium: { effort: 'medium', source: 'default' },
-      careful: { effort: 'high', source: 'default' },
-      heavy: { effort: 'xhigh', source: 'default' },
-      fable: { effort: 'max', source: 'default' },
-    },
     packageManager: null,
     packageManagerSource: 'default',
     extraRules: [],
@@ -2816,26 +2826,12 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
   assert.deepEqual(
     resolveAgents({
       agents: {
-        tiers: {
-          light: { effort: 'high' },
-          careful: { effort: 'inherit' },
-          heavy: { effort: 'ultra' },
-          fable: 'max',
-          unknown: { effort: 'low' },
-        },
+        tiers: { light: { effort: 'high' } },
         packageManager: '  bun  ',
         extraRules: ['  Keep queries parameterized. ', '', '   ', 42, 'Use strict mode.'],
       },
     }),
     {
-      tiers: {
-        advisor: { effort: 'medium', source: 'default' },
-        light: { effort: 'high', source: 'config' },
-        medium: { effort: 'medium', source: 'default' },
-        careful: { effort: 'high', source: 'default' },
-        heavy: { effort: 'xhigh', source: 'default' },
-        fable: { effort: 'max', source: 'default' },
-      },
       packageManager: 'bun',
       packageManagerSource: 'config',
       extraRules: ['Keep queries parameterized.', 'Use strict mode.'],
@@ -2869,7 +2865,6 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     JSON.stringify({
       ...baseConfig,
       agents: {
-        tiers: { light: { effort: 'medium' }, fable: { effort: 'xhigh' } },
         packageManager: 'pnpm',
         extraRules: ['Never mutate shared schemas in workers.'],
       },
@@ -2877,12 +2872,7 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
   )
   const preCanonical = readCarapaceStatus({ root })
   assert.equal(preCanonical.initialized, false)
-  assert.equal(preCanonical.agents.tiers.light.effort, 'medium')
-  assert.equal(preCanonical.agents.tiers.light.source, 'config')
-  assert.equal(preCanonical.agents.tiers.careful.effort, 'high')
-  assert.equal(preCanonical.agents.tiers.careful.source, 'default')
-  assert.equal(preCanonical.agents.tiers.fable.effort, 'xhigh')
-  assert.equal(preCanonical.agents.tiers.fable.source, 'config')
+  assert.equal('tiers' in preCanonical.agents, false)
   assert.equal(preCanonical.agents.packageManager, 'pnpm')
   assert.equal(preCanonical.agents.packageManagerSource, 'config')
   assert.deepEqual(preCanonical.agents.extraRules, ['Never mutate shared schemas in workers.'])
@@ -2931,7 +2921,6 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     JSON.stringify({
       ...baseConfig,
       agents: {
-        tiers: { careful: { effort: 'inherit' }, light: { effort: 'medium' } },
         packageManager: '   ',
         extraRules: ['  valid rule  ', ''],
       },
@@ -2940,10 +2929,6 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
   const invalidJson = spawnSync(process.execPath, [CLI, '--root', root, '--json'], { encoding: 'utf8' })
   assert.equal(invalidJson.status, 0, invalidJson.stderr)
   const invalidPayload = JSON.parse(invalidJson.stdout)
-  assert.equal(invalidPayload.agents.tiers.careful.effort, 'high')
-  assert.equal(invalidPayload.agents.tiers.careful.source, 'default')
-  assert.equal(invalidPayload.agents.tiers.light.effort, 'medium')
-  assert.equal(invalidPayload.agents.tiers.light.source, 'config')
   assert.equal(invalidPayload.agents.packageManager, null)
   assert.equal(invalidPayload.agents.packageManagerSource, 'default')
   assert.deepEqual(invalidPayload.agents.extraRules, ['valid rule'])
@@ -2958,13 +2943,13 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     JSON.stringify({
       ...baseConfig,
       agents: {
-        tiers: { careful: { effort: 'inherit' } },
+        tiers: { careful: { effort: 'high' } },
       },
     }),
   )
-  const invalidEffortCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
-  assert.equal(invalidEffortCheck.status, 1)
-  assert.match(invalidEffortCheck.stderr, /Invalid effort for agents\.tiers\.careful/)
+  const removedTiersCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
+  assert.equal(removedTiersCheck.status, 1)
+  assert.match(removedTiersCheck.stderr, /Unknown agents key: tiers/)
 
   // Valid agents-only edit in a git repo while NOW is active does NOT raise uncommitted-capability-change
   const git = (...args) => {
@@ -2988,7 +2973,6 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
       {
         ...baseConfig,
         agents: {
-          tiers: { advisor: { effort: 'high' }, careful: { effort: 'xhigh' } },
           packageManager: 'yarn',
           extraRules: ['Run typecheck before reporting.'],
         },
@@ -3005,10 +2989,6 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     false,
   )
   assert.deepEqual(agentsEdited.preflight.conflicts, [])
-  assert.equal(agentsEdited.agents.tiers.advisor.effort, 'high')
-  assert.equal(agentsEdited.agents.tiers.advisor.source, 'config')
-  assert.equal(agentsEdited.agents.tiers.careful.effort, 'xhigh')
-  assert.equal(agentsEdited.agents.tiers.careful.source, 'config')
   assert.equal(agentsEdited.agents.packageManager, 'yarn')
   assert.equal(agentsEdited.agents.packageManagerSource, 'config')
   assert.deepEqual(agentsEdited.agents.extraRules, ['Run typecheck before reporting.'])
@@ -3022,6 +3002,7 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     enabled: false,
     source: 'config',
   })
+  // Mixed valid + invalid or duplicate challengeModels fall back strictly to default (REQ-RH-5)
   assert.deepEqual(
     resolveAgents({
       agents: {
@@ -3030,11 +3011,17 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
         },
       },
     }).panel,
-    {
-      challengeModels: ['anthropic/claude-opus-4-6', 'google-ai-plan/gemini-4-neon#high'],
-      enabled: true,
-      source: 'config',
-    },
+    { challengeModels: [], enabled: false, source: 'default' },
+  )
+  assert.deepEqual(
+    resolveAgents({
+      agents: {
+        panel: {
+          challengeModels: ['anthropic/claude-opus-4-6', 'anthropic/claude-opus-4-6'],
+        },
+      },
+    }).panel,
+    { challengeModels: [], enabled: false, source: 'default' },
   )
   assert.deepEqual(
     resolveAgents({ agents: { panel: { challengeModels: ['bad-slug', ''] } } }).panel,
@@ -3100,7 +3087,7 @@ test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPro
   // Standalone-token boundary and last-flag-wins checks for mode flags (REQ-TL-5, REQ-TL-13)
   assert.equal(parseYoloFlag('run TL-1 --yolo'), true)
   assert.equal(parseYoloFlag('run TL-1 --discuss'), false)
-  assert.equal(parseYoloFlag('run TL-1 --no-yolo'), false)
+  assert.equal(parseYoloFlag('run TL-1 --no-yolo'), null)
   assert.equal(parseYoloFlag('run TL-1 --yolo --discuss'), false)
   assert.equal(parseYoloFlag('run TL-1 --discuss --yolo'), true)
   assert.equal(parseYoloFlag('run TL-1 --discuss-all'), null)
@@ -3345,8 +3332,10 @@ test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPro
   assert.equal(flagOverridesConfig.gate.inline, true)
   assert.equal(flagOverridesConfig.gate.inlineSource, 'flag')
 
-  const aliasMatchesDiscuss = readCarapaceStatus({ root, prompt: 'verify TL-1 --no-yolo --inline' })
-  assert.deepEqual(aliasMatchesDiscuss.gate, flagOverridesConfig.gate)
+  // Removed --no-yolo flag is ignored in prompts (does not override workflow.yolo: true)
+  const removedAliasIgnored = readCarapaceStatus({ root, prompt: 'verify TL-1 --no-yolo --inline' })
+  assert.equal(removedAliasIgnored.gate.yolo, true)
+  assert.equal(removedAliasIgnored.gate.yoloSource, 'config')
 })
 
 test('lifecycle migration detects unmigrated repos, blocks pre-migration runs, and stops treating legacy Locked docs as pre-approved', () => {
@@ -3528,14 +3517,18 @@ test('local-only worktree audit classifies all 4 buckets, surfaces stale cleanup
   assert.equal(onlyActive.gitState.worktreeAudit.worktrees[0].bucket, 'active-batch')
   assert.equal(onlyActive.options.some((opt) => opt.id === 'cleanup-worktrees'), false)
 
-  // 2. Clean merged worktree (.worktree/merged) -> safe-to-prune (even with untracked scratch file reported)
+  // 2. Clean merged worktree (.worktree/merged) -> safe-to-prune
   const mergedWt = join(root, '.worktree', 'merged')
   git(root, 'worktree', 'add', '-b', 'feat/merged', mergedWt, 'HEAD')
   write(mergedWt, 'merged.txt', 'done\n')
   git(mergedWt, 'add', 'merged.txt')
   git(mergedWt, 'commit', '-m', 'merged work')
   git(root, 'merge', '--no-ff', 'feat/merged', '-m', 'merge feat/merged')
-  write(mergedWt, 'scratch.tmp', 'scratch note\n')
+
+  // 2b. Merged worktree with an untracked file (.worktree/untracked) -> conservatively review-wip (REQ-RH-3)
+  const untrackedWt = join(root, '.worktree', 'untracked')
+  git(root, 'worktree', 'add', '-b', 'feat/untracked', untrackedWt, 'HEAD')
+  write(untrackedWt, 'new-work.ts', 'export const wip = true\n')
 
   // 3. Dirty tracked worktree (.worktree/wip) -> review-wip
   const wipWt = join(root, '.worktree', 'wip')
@@ -3558,12 +3551,12 @@ test('local-only worktree audit classifies all 4 buckets, surfaces stale cleanup
 
   const audited = readCarapaceStatus({ root })
   const wa = audited.gitState.worktreeAudit
-  assert.equal(wa.totalLinked, 5)
-  assert.equal(wa.staleCount, 4)
+  assert.equal(wa.totalLinked, 6)
+  assert.equal(wa.staleCount, 5)
   assert.deepEqual(wa.counts, {
     'active-batch': 1,
     'safe-to-prune': 1,
-    'review-wip': 1,
+    'review-wip': 2,
     'review-unmerged': 2,
   })
 
@@ -3578,8 +3571,15 @@ test('local-only worktree audit classifies all 4 buckets, surfaces stale cleanup
   assert.equal(mergedEntry.inActiveBatch, false)
   assert.equal(mergedEntry.merged, true)
   assert.equal(mergedEntry.trackedDirtyCount, 0)
-  assert.equal(mergedEntry.untrackedCount, 1)
+  assert.equal(mergedEntry.untrackedCount, 0)
   assert.equal(mergedEntry.bucket, 'safe-to-prune')
+
+  const untrackedEntry = byBranchOrName('untracked')
+  assert.equal(untrackedEntry.branch, 'feat/untracked')
+  assert.equal(untrackedEntry.merged, true)
+  assert.equal(untrackedEntry.trackedDirtyCount, 0)
+  assert.equal(untrackedEntry.untrackedCount, 1)
+  assert.equal(untrackedEntry.bucket, 'review-wip')
 
   const wipEntry = byBranchOrName('wip')
   assert.equal(wipEntry.branch, 'feat/wip')
@@ -3636,29 +3636,217 @@ test('local-only worktree audit classifies all 4 buckets, surfaces stale cleanup
     assert.deepEqual(res.preflight.conflicts, [])
   }
 
-  // Cleanup & pause routing (even when fanoutWorktrees is disabled via docs-only, cleanup must not raise parallel/capability conflict)
+  // Cleanup & pause routing must NEVER self-block even during uncommitted capability changes or active NOW (REQ-RH-2)
   for (const cleanupPrompt of ['/carapace clean up worktrees', '/carapace prune worktrees', '/carapace worktree cleanup']) {
     const res = readCarapaceStatus({ root, prompt: cleanupPrompt })
     assert.equal(res.action.kind, 'cleanup', `expected cleanup for ${cleanupPrompt}`)
-    assert.equal(
-      res.preflight.conflicts.some((c) => c.kind === 'capability-disabled' || c.kind === 'parallel-not-ready' || c.kind === 'active-now-task'),
-      false,
-      `${cleanupPrompt} must not raise capability-disabled, parallel-not-ready, or active-now-task`,
-    )
+    assert.equal(res.preflight.hasConflict, false, `${cleanupPrompt} must not raise preflight conflicts`)
+    assert.deepEqual(res.preflight.conflicts, [])
   }
 
   for (const pausePrompt of ['/carapace pause', '/carapace pause safely']) {
     const res = readCarapaceStatus({ root, prompt: pausePrompt })
     assert.equal(res.action.kind, 'pause', `expected pause for ${pausePrompt}`)
-    assert.equal(
-      res.preflight.conflicts.some((c) => c.kind === 'active-now-task'),
-      false,
-      `${pausePrompt} must not raise active-now-task`,
-    )
+    assert.equal(res.preflight.hasConflict, false, `${pausePrompt} must not raise preflight conflicts`)
+    assert.deepEqual(res.preflight.conflicts, [])
   }
 
   // Mutating command still raises uncommitted-capability-change while NOW is active
   const mutating = readCarapaceStatus({ root, prompt: '/carapace run WAS-BATCH' })
   assert.equal(mutating.preflight.hasConflict, true)
   assert.ok(mutating.preflight.conflicts.some((c) => c.kind === 'uncommitted-capability-change'))
+})
+
+test('OC-RUNTIME-HARDENING: structured discovery/decision parsing, pause/cleanup/bare-execute preflight, worktree self-exclusion & fail-closed status, and audit/panel strictness (REQ-RH-1..REQ-RH-5)', () => {
+  // Static guard: audit.mjs must rely exclusively on checkRecords with no fallback JSON.parse (REQ-RH-4)
+  const auditSource = readFileSync(new URL('./audit.mjs', import.meta.url), 'utf8')
+  assert.equal(auditSource.includes('JSON.parse'), false, 'audit.mjs must not keep a fallback JSON.parse re-parser')
+
+  // Static guard: core.mjs loads designDocs once per readCarapaceStatus call (REQ-RH-5)
+  const coreSource = readFileSync(new URL('./core.mjs', import.meta.url), 'utf8')
+  assert.equal((coreSource.match(/\bloadDesignDocs\(/g) ?? []).length, 1, 'core.mjs must invoke loadDesignDocs once')
+
+  const root = tempRepo()
+  const git = (cwd, ...args) => {
+    const run = spawnSync('git', args, { cwd, encoding: 'utf8' })
+    assert.equal(run.status, 0, `git ${args.join(' ')} failed in ${cwd}: ${run.stderr}`)
+    return run.stdout
+  }
+
+  write(root, '.gitignore', '.worktree/\n')
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      profile: 'backend',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*plan*.md'],
+      roles: { design: ['docs/plans/*-design.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+    }),
+  )
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '<!-- execution-register:start -->',
+      '`NOW`: `RH-1`',
+      '',
+      '| Order | ID | Kind | State | Work and completion boundary | Source or evidence |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| 1 | `RH-1` | `IMPLEMENTATION` | `NOW` | Harden runtime. | Authority |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  mkdirSync(join(root, 'docs/execution-proofs'), { recursive: true })
+
+  // REQ-RH-1: Prose "open" in resolved discovery does not block verify; prose "gap" without tag stays unclassified; nested decision bullets do not cause false warnings
+  write(
+    root,
+    'docs/plans/RH-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Phase: executed',
+      'Revision: 1',
+      'Approval: maintainer (2026-12-18)',
+      'This is the authority for `RH-1`.',
+      '',
+      '## Frozen requirements',
+      '### REQ-RH1-1 — Parser works',
+      '',
+      '## Decisions',
+      '### D1. Choice with nested metadata',
+      '1. Option A (Recommended): clean fit',
+      '  - Reason: simplest contract',
+      '  - Risk: low',
+      '2. Option B: heavier',
+      '',
+      '## Discoveries',
+      '- [gap] (resolved) Fixed open file handle leak in parser',
+      '- **2026-12-18 (`deviation`, recorded)**: Added contract test for open sockets',
+      '| Description | Class | Status |',
+      '| --- | --- | --- |',
+      '| Closed open socket timeout | follow-up | queued: RH-2 |',
+    ].join('\n'),
+  )
+
+  const resolvedVerify = readCarapaceStatus({ root, prompt: 'verify RH-1' })
+  assert.equal(resolvedVerify.ticketPlan.decisions.count, 1)
+  assert.deepEqual(resolvedVerify.ticketPlan.decisions.issues, [])
+  assert.equal(resolvedVerify.ticketPlan.discoveries.total, 3)
+  assert.equal(resolvedVerify.ticketPlan.discoveries.open, 0)
+  assert.equal(resolvedVerify.ticketPlan.discoveries.unclassified, 0)
+  assert.equal(resolvedVerify.preflight.hasConflict, false)
+
+  // Unclassified prose mentioning "gap" or "rethink" must still be flagged unclassified + open
+  write(
+    root,
+    'docs/plans/RH-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Phase: executed',
+      'Revision: 1',
+      'Approval: maintainer (2026-12-18)',
+      'This is the authority for `RH-1`.',
+      '## Frozen requirements',
+      '### REQ-RH1-1 — Parser works',
+      '## Discoveries',
+      '- Noticed a gap in error wording and may need a rethink later',
+    ].join('\n'),
+  )
+  const unclassifiedVerify = readCarapaceStatus({ root, prompt: 'verify RH-1' })
+  assert.equal(unclassifiedVerify.ticketPlan.discoveries.unclassified, 1)
+  assert.equal(unclassifiedVerify.ticketPlan.discoveries.open, 1)
+  assert.equal(unclassifiedVerify.preflight.hasConflict, true)
+  assert.equal(unclassifiedVerify.preflight.conflicts[0].kind, 'unresolved-discoveries')
+
+  // REQ-RH-2: Menu plan commands have no trailing space or /carapace self-loop
+  write(
+    root,
+    'docs/plans/RH-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Phase: planned',
+      'Revision: 1',
+      'Approval: pending',
+      'This is the authority for `RH-1`.',
+      '## Frozen requirements',
+      '### REQ-RH1-1 — Parser works',
+    ].join('\n'),
+  )
+  const plannedMenu = readCarapaceStatus({ root })
+  const runPlanOpt = plannedMenu.options.find((opt) => opt.id === 'plan')
+  assert.equal(runPlanOpt?.command, '/carapace plan')
+
+  // Approved plan + linked worktree + interrupted proof: bare execute, pause, and cleanup behave cleanly
+  write(
+    root,
+    'docs/plans/RH-1-design.md',
+    [
+      '<!-- execution-role: design -->',
+      'Phase: approved',
+      'Revision: 1',
+      'Approval: maintainer (2026-12-18)',
+      'This is the authority for `RH-1`.',
+      '## Frozen requirements',
+      '### REQ-RH1-1 — Parser works',
+    ].join('\n'),
+  )
+  git(root, 'init', '-b', 'main')
+  git(root, 'config', 'user.name', 'Carapace Test')
+  git(root, 'config', 'user.email', 'test@carapace.local')
+  git(root, 'config', 'commit.gpgsign', 'false')
+  git(root, 'config', 'core.hooksPath', '/dev/null')
+  git(root, 'add', '.')
+  git(root, 'commit', '-m', 'init')
+
+  const linkedWt = join(root, '.worktree', 'other')
+  git(root, 'worktree', 'add', '-b', 'feat/other', linkedWt, 'HEAD')
+
+  // Bare `/carapace execute` targets NOW (RH-1) and must not raise active-batch-worktrees
+  const bareExec = readCarapaceStatus({ root, prompt: '/carapace execute' })
+  assert.deepEqual(bareExec.action, { kind: 'execute', taskId: 'RH-1' })
+  assert.equal(bareExec.preflight.hasConflict, false)
+
+  // Interrupted step on disk: menu offers cleanup, and both cleanup and pause run with zero preflight conflicts; bare run targeting NOW also passes interrupted-step
+  write(root, 'docs/execution-proofs/RH-1.json', '{"taskId":"RH-1"}\n')
+  const interruptedMenu = readCarapaceStatus({ root })
+  assert.ok(interruptedMenu.options.some((opt) => opt.command === '/carapace clean up worktrees'))
+  assert.equal(readCarapaceStatus({ root, prompt: '/carapace clean up worktrees' }).preflight.hasConflict, false)
+  assert.equal(readCarapaceStatus({ root, prompt: '/carapace pause' }).preflight.hasConflict, false)
+  assert.equal(
+    readCarapaceStatus({ root, prompt: '/carapace run' }).preflight.conflicts.some((c) => c.kind === 'interrupted-step'),
+    false,
+  )
+
+  // REQ-RH-3: Running status.mjs from INSIDE linkedWt excludes linkedWt itself from worktreeAudit
+  const fromLinked = readCarapaceStatus({ root: linkedWt })
+  assert.equal(fromLinked.gitState.worktreeAudit.totalLinked, 0)
+  assert.deepEqual(fromLinked.gitState.worktreeAudit.worktrees, [])
+
+  // REQ-RH-3: Fail-closed to review-wip when git status --porcelain fails inside a linked worktree
+  const failedAudit = auditWorktrees(
+    root,
+    {
+      isGitRepo: true,
+      headCommit: 'abcdef1',
+      worktrees: [
+        { path: root, branch: 'main', head: 'abcdef1' },
+        { path: linkedWt, branch: 'feat/other', head: 'abcdef1' },
+      ],
+    },
+    [],
+    {
+      spawn: (_cmd, args) =>
+        args[0] === 'status'
+          ? { status: 128, stdout: '', stderr: 'fatal: lock failure' }
+          : { status: 0, stdout: '', stderr: '' },
+    },
+  )
+  assert.equal(failedAudit.counts['review-wip'], 1)
+  assert.equal(failedAudit.counts['safe-to-prune'], 0)
+  assert.equal(failedAudit.worktrees[0].bucket, 'review-wip')
 })

@@ -1,6 +1,6 @@
 ---
 name: app-slop-audit
-description: Audit a built web app's UI for what was rushed or generated without judgment, or, when asked, what no screen shows, such as its backend, data, and code; keep every finding, verdict, and fix in committed records so repeated audits build on each other instead of changing their mind; and apply accepted fixes in tracked steps that each close with proof. Use when asked to find UI slop or rushed work in an app's screens, to run a non-UI audit of an app's backend, data, or code, to record verdicts on audit findings, to apply or verify audit fixes, to correct or rewrite the latest audit report without a new version, to reconcile what several apps' audits found in the code they share into one shared record and report, or to import an earlier audit report into the records.
+description: Audit a built app's UI (screens, states, visual system, frontend code) or its non-UI surface (backend, APIs, data, CLIs, libraries, workers, docs, and code) as equal first-class audits; keep every finding, verdict, and fix in committed records so repeated audits build on each other instead of changing their mind; and apply accepted fixes in tracked steps that each close with proof. Use when asked to audit an app's UI or backend/data/code for slop, rushed work, or structural defects, to record verdicts on audit findings, to apply or verify audit fixes, to correct or rewrite the latest audit report without a new version, to reconcile what several apps' audits found in the code they share into one shared record and report, or to import an earlier audit report into the records.
 user-invocable: false
 ---
 
@@ -13,12 +13,12 @@ what the maintainer decided, checks that again, and only then looks for somethin
 
 ## Two audits
 
-The skill is for the UI. It runs one of two audits, and the request says which:
+The skill runs two equal first-class audits, and the request or repository shape says which:
 
-- **The UI audit**, the default: what a user sees and does, every screen and every state of it, and the
+- **The UI audit**: what a user sees and does, every screen and every state of it, and the
   frontend code that draws them. Its reference is [ui.md](references/ui.md).
-- **The non-UI audit**, only when the request asks for it: what no screen shows, such as the backend, the
-  rules, the data, the structure of the code, and the tests. Its reference is
+- **The non-UI audit**: what no screen shows — backend endpoints, security and concurrency boundaries,
+  data, CLIs, libraries, workers, documentation, code structure, legacy shims, and tests. Its reference is
   [non-ui.md](references/non-ui.md).
 
 A problem a user can see on a screen belongs to the UI audit, wherever its cause lies; one no screen shows
@@ -26,8 +26,9 @@ belongs to the non-UI audit. Each audit has its own records, `docs/audit/ui/<app
 `docs/audit/non-ui/<app>/`, and `docs/audit/<audit>/shared/` once its apps' findings are reconciled, with its
 own standards, areas, findings, verdicts, and fixes. Every run, in any
 mode, works on one audit: it reads, re-checks, decides, and fixes only that audit's findings, and leaves
-what belongs to the other to a run of it. A request that names neither is for the UI audit, unless it
-continues work on the non-UI audit's records, such as verdicts on its latest version.
+what belongs to the other to a run of it. When a request names neither audit, continue the audit whose
+records are active; on a repository with no frontend, use `non-ui`; on a full-stack repository with no active
+records, ask the maintainer which audit to run first.
 
 Read [records.md](references/records.md) before any mode. Read the audit's reference and
 [report.md](references/report.md) before `audit`, `report`, and `reconcile`, [report.md](references/report.md)
@@ -94,9 +95,11 @@ Before starting any agent, the coordinator:
 2. Adds `docs/audit/*/*/reports/` to `.gitignore` when it is missing.
 3. Has the maintainer confirm the severity definitions of each app without records in this audit, when the
    project gives none, one question at a time, so no agent has to ask.
-4. Builds each app at that commit, one after another, and serves each, with everything it calls, on ports
-   of its own that the project does not use for development, with its own copy of the data, as the audit's
-   reference describes. It writes down each server's process ID.
+4. For every app that serves HTTP or network endpoints (all UI apps and networked non-UI services), builds
+   each app at that commit, one after another, and serves each, with everything it calls, on ports of its own
+   that the project does not use for development, with its own copy of the data, as the audit's reference
+   describes, recording each server's process ID. For CLIs, libraries, workers, and toolkits in a non-UI
+   audit, skips serving and lets capture scripts invoke the code directly.
 5. Starts one agent per app, telling it the audit, its app, folder, code, address, and commit; its confirmed
    severity definitions; the toolkit; the code it shares with other apps; and its siblings and their folders.
 
@@ -156,12 +159,14 @@ it raised before. These rules exist to stop that; they are the point of the skil
 
 ## Safety
 
-- Read the project's instructions first (`AGENTS.md`, `CLAUDE.md`, the README, its plan). Where they
+- Read the project's instructions first (`AGENTS.md`, the README, its plan). Where they
   conflict with this skill, they win; say so.
 - `audit` changes no tracked file except its own file in the records, the toolkit, the `.gitignore` line
-  for the reports once per project, and a fan-out's entry where the project tracks work. It captures from
-  a production build of the commit it records, serves copies of real data, and points every paid or
-  external call at an address that refuses it. It never runs a paid operation.
+  for the reports once per project, and a fan-out's entry where the project tracks work. When the target
+  serves HTTP or network endpoints, it captures from a production build of the commit it records, serves
+  copies of real data, and points every paid or external call at an address that refuses it. For CLIs,
+  libraries, workers, and toolkits, it invokes the target directly in-process or via CLI against isolated
+  copies of real data. It never runs a paid operation.
 - `report` changes no tracked file except the latest version's file in the records, and a fan-out's entry
   where the project tracks work. It starts no server, and builds only as its step 5 allows.
 - `reconcile` changes no tracked file except the audit's shared records and the latest version's file of

@@ -4,11 +4,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import {
-  AGENT_EFFORT_LEVELS,
-  AGENT_TIERS,
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
-  DEFAULT_AGENT_EFFORTS,
 } from '../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -104,18 +101,16 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and Open
   assert.ok(agents.includes(schemaRelPath), `agents.md must name ${schemaRelPath}`)
   assert.equal(existsSync(join(repoRoot, schemaRelPath)), true, `missing ${schemaRelPath} on disk`)
 
-  for (const tier of AGENT_TIERS) {
-    const defaultEffort = DEFAULT_AGENT_EFFORTS[tier]
-    const rowPattern = new RegExp(`\\|\\s*\`${tier}\`\\s*\\|\\s*\`carapace-${tier}\`\\s*\\|\\s*\`${defaultEffort}\`\\s*\\|`)
-    assert.match(agents, rowPattern, `agents.md must document tier ${tier} with default effort ${defaultEffort}`)
+  for (const agent of ['carapace-advisor', 'carapace-light', 'carapace-medium', 'carapace-careful', 'carapace-heavy', 'carapace-fable', 'carapace-challenger']) {
+    assert.ok(agents.includes(`\`${agent}\``), `agents.md must document ${agent}`)
+  }
+  for (const tier of ['light', 'medium', 'careful', 'heavy', 'fable']) {
     assert.ok(run.includes(`\`carapace-${tier}\``), `run.md must document carapace-${tier}`)
   }
-  for (const level of AGENT_EFFORT_LEVELS) {
-    assert.ok(agents.includes(`\`${level}\``), `agents.md must document effort level ${level}`)
-  }
   assert.match(agents, /agents\/carapace-\*\.md/i)
-  assert.match(agents, /model: inherit/)
-  assert.match(agents, /no frontmatter `effort:`/i)
+  assert.match(agents, /mode: subagent/)
+  assert.match(agents, /no `name:`, `model:`, `tools:`, or `effort:`/i)
+  assert.match(agents, /carapace-challenger/)
 
   for (const [label, doc] of [
     ['SKILL.md', skill],
@@ -240,6 +235,7 @@ test('agents.md and verify.md document opt-in agents.panel.challengeModels while
 
   assert.match(agents, /agents\.panel\.challengeModels/)
   assert.match(agents, /agents\.panel\.enabled/)
+  assert.match(agents, /carapace-challenger/)
   assert.match(agents, /providerID\/modelID/)
   assert.match(agents, /--delegate/)
   assert.match(agents, /uncommitted-capability-change/)
@@ -247,6 +243,7 @@ test('agents.md and verify.md document opt-in agents.panel.challengeModels while
 
   assert.match(verify, /agents\.panel\.challengeModels/)
   assert.match(verify, /agents\.panel\.enabled/)
+  assert.match(verify, /carapace-challenger/)
   assert.match(verify, /--delegate/)
   assert.match(verify, /inherited session model/i)
   assert.match(verify, /D-MODEL-INHERIT/)
@@ -339,11 +336,12 @@ test('PSTACK-CRAFT-AND-HELP: /carapace help, craft playbooks, principles, TS/wri
   assert.match(skill, /measured.*inferred.*guess/)
   assert.match(skill, /unslopped/i)
 
-  // REQ-PCH-4: worker.md scope bar rules in all 5 worker definitions
+  // REQ-PCH-4 & REQ-NC-2: worker scope bar rules in all 5 worker definitions (without leaked worker.md filename)
   for (const worker of ['carapace-fable.md', 'carapace-heavy.md', 'carapace-careful.md', 'carapace-medium.md', 'carapace-light.md']) {
     const content = readFileSync(join(repoRoot, 'agents', worker), 'utf8')
-    assert.match(content, /The bar in the brief is the whole bar/i, `${worker} must include worker.md bar rule`)
+    assert.match(content, /The bar in the brief is the whole bar/i, `${worker} must include scope bar rule`)
     assert.match(content, /report pre-existing base problems in one line/i, `${worker} must include base-problem rule`)
+    assert.equal(content.includes('worker.md'), false, `${worker} must not leak pstack worker.md filename`)
   }
 })
 
@@ -390,17 +388,18 @@ test('PSTACK-APP-SLOP-AUDIT: upgraded non-ui.md, ui.md, and fixing.md preserve z
     assert.ok(ui.toLowerCase().includes(token.toLowerCase()), `ui.md must cover ${token}`)
   }
 
-  // REQ-ASA-3
+  // REQ-ASA-3 & REQ-NC-2
   for (const token of [
     'Characterization pin',
     'One-wave legacy deletion',
     'Attack the Premise',
-    'worker.md',
+    'worker scope-bar discipline',
     'git patch-id',
     '.worktree/<audit>-apply-<app>',
   ]) {
     assert.ok(fixing.includes(token), `fixing.md must cover ${token}`)
   }
+  assert.equal(fixing.includes('worker.md'), false, 'fixing.md must not leak pstack worker.md filename')
   assert.equal(fixing.includes('../<project>-<audit>-apply/<app>'), false, 'fixing.md must replace old ../<project>-<audit>-apply path')
 })
 
@@ -409,4 +408,104 @@ test('OC-WORKTREE-AUDIT-STATUS: run.md documents local-only worktreeAudit bucket
   for (const token of ['worktreeAudit', 'active-batch', 'safe-to-prune', 'review-wip', 'review-unmerged', 'never run `git fetch`', 'explicit confirmation']) {
     assert.ok(run.toLowerCase().includes(token.toLowerCase()), `run.md must document ${token}`)
   }
+})
+
+test('OC-NATIVE-CLEANUP: dead Claude/Codex artifacts removed, carapace-challenger wired, and requirements/batch contradictions resolved (REQ-NC-1..REQ-NC-5)', () => {
+  // REQ-NC-1: orphaned artifacts deleted
+  for (const removed of ['hooks', 'types/index.d.ts', 'scripts/check-live-tools-guard.mjs', 'skills/carapace/agents/openai.yaml']) {
+    assert.equal(existsSync(join(repoRoot, removed)), false, `${removed} must be deleted`)
+  }
+
+  // REQ-NC-3: dedicated read-only carapace-challenger exists and is documented
+  const challengerPath = join(repoRoot, 'agents/carapace-challenger.md')
+  assert.equal(existsSync(challengerPath), true, 'agents/carapace-challenger.md must exist')
+  const challenger = readFileSync(challengerPath, 'utf8')
+  assert.match(challenger, /^mode: subagent$/m)
+  assert.match(challenger, /action: edit/)
+  assert.match(challenger, /action: subagent/)
+  assert.match(challenger, /interrogate/)
+  assert.match(challenger, /blast-radius/)
+  assert.match(skill, /carapace-challenger/)
+  const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
+  assert.match(readme, /carapace-challenger/)
+
+  // REQ-NC-4: install.mjs drops OPENCODE_BODY_REPLACEMENTS and --target
+  const installSrc = readFileSync(join(repoRoot, 'scripts/install.mjs'), 'utf8')
+  assert.equal(installSrc.includes('OPENCODE_BODY_REPLACEMENTS'), false)
+  assert.equal(installSrc.includes('--target'), false)
+
+  // REQ-NC-5: requirements.md template includes Phase: approved + inline-by-default; run.md forbids executor workers writing closure proofs
+  const reqRef = readFileSync(join(here, 'references/requirements.md'), 'utf8')
+  assert.match(reqRef, /^Phase: approved$/m, 'requirements.md template must include Phase: approved')
+  assert.match(reqRef, /gate\.inline === true/, 'requirements.md must respect inline-by-default')
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  assert.match(run, /Never write `<completionProofs\.directory>\/<STEP>\.json`/, 'run.md batch executor must not write closure proof')
+  assert.match(run, /carapace-challenger/)
+})
+
+test('OC-PLAN-GRAMMAR-LOCK: OPEN state, agents.tiers, and --no-yolo removed; fixed skeleton and dividers documented (REQ-PGL-1..REQ-PGL-4)', () => {
+  const contract = readFileSync(join(repoRoot, 'skills/execution-plan-integrity/references/contract.md'), 'utf8')
+  const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
+  const configSrc = readFileSync(join(here, 'assets/config.mjs'), 'utf8')
+  const promptSrc = readFileSync(join(here, 'assets/prompt.mjs'), 'utf8')
+  const rootConfig = JSON.parse(readFileSync(join(repoRoot, '.execution-plan-integrity.json'), 'utf8'))
+
+  // REQ-PGL-1: OPEN state absent from live contracts and setup
+  assert.equal(contract.includes('`OPEN`'), false, 'contract.md must not document removed OPEN state')
+  assert.equal(skill.includes('`OPEN`'), false, 'SKILL.md must not document removed OPEN state')
+
+  // REQ-PGL-2 & REQ-PGL-3: canonical skeleton, divider comments, and DONE word cap
+  for (const [label, doc] of [['contract.md', contract], ['setup.md', setup]]) {
+    assert.ok(doc.includes('<!-- ordered-queue -->'), `${label} must document <!-- ordered-queue -->`)
+    assert.ok(doc.includes('<!-- deferred-backlog -->'), `${label} must document <!-- deferred-backlog -->`)
+    assert.match(doc, /Decisions in Force/)
+  }
+
+  // REQ-PGL-4: dead agents.tiers and --no-yolo deleted
+  assert.equal('tiers' in (rootConfig.agents ?? {}), false, '.execution-plan-integrity.json must not contain removed agents.tiers')
+  assert.equal(configSrc.includes('--no-yolo'), false, 'config.mjs must not contain removed --no-yolo')
+  assert.equal(promptSrc.includes('--no-yolo'), false, 'prompt.mjs must not contain removed --no-yolo')
+})
+
+test('OC-AUDIT-SKILL-REBUILD: equal ui/non-ui framing, non-HTTP capture, unslop, no-prose, no-comments action flow, legacy shims, and backend security/concurrency rigor (REQ-ASR-1..REQ-ASR-5)', () => {
+  const auditSkill = readFileSync(join(repoRoot, 'skills/app-slop-audit/SKILL.md'), 'utf8')
+  const nonUi = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/non-ui.md'), 'utf8')
+  const ui = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/ui.md'), 'utf8')
+  const report = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/report.md'), 'utf8')
+  const fixing = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/fixing.md'), 'utf8')
+  const carapaceAudit = readFileSync(join(here, 'references/audit.md'), 'utf8')
+
+  // REQ-ASR-1: equal ui/non-ui framing, no CLAUDE.md, conditional non-HTTP capture, review.html + zero-browser preserved
+  assert.match(auditSkill, /two equal first-class audits/i)
+  assert.equal(auditSkill.includes('The skill is for the UI.'), false)
+  assert.equal(auditSkill.includes('CLAUDE.md'), false, 'app-slop-audit SKILL.md must not reference CLAUDE.md')
+  assert.match(auditSkill, /review\.html/)
+  assert.match(nonUi, /CLIs, libraries, workers, and toolkits/i)
+  assert.match(nonUi, /do not stand up a fake HTTP server/i)
+  assert.match(nonUi, /No browser and no screenshot/i)
+  assert.match(carapaceAudit, /equal first-class audits/i)
+  assert.match(carapaceAudit, /no fake server/i)
+
+  // REQ-ASR-2: full unslop writing rules across ui.md, non-ui.md, and report.md
+  for (const [label, doc] of [['non-ui.md', nonUi], ['ui.md', ui], ['report.md', report]]) {
+    for (const token of ['unslop', 'trailing `-ing`', 'serves as', 'forced rule-of-three', 'bold-label restatements', 'substrate', 'flywheel']) {
+      assert.ok(doc.toLowerCase().includes(token.toLowerCase()), `${label} must include unslop rule ${token}`)
+    }
+  }
+
+  // REQ-ASR-3: no-prose, full no-comments action flow, and legacy-shim hunting
+  for (const token of ['no-prose', 'no-comments', 'git log', 'Delete directly', 'Reshape our-code surprises', 'Encode valid constraints', 'Legacy shims and dead APIs']) {
+    assert.ok(nonUi.includes(token), `non-ui.md must include ${token}`)
+  }
+  assert.match(fixing, /Encode-then-delete/i)
+  assert.match(fixing, /git log/)
+
+  // REQ-ASR-4: concrete backend security, concurrency, and fail-closed checks
+  for (const token of ['Auth, 2FA, and session integrity', 'Fail-open guards', 'Tenant and RLS isolation', 'TOCTOU', 'X-Forwarded-For', 'Origin/CORS/CORP', 'schema-vs-runtime drift']) {
+    assert.ok(nonUi.includes(token), `non-ui.md must cover ${token}`)
+  }
+
+  // Non-goal guard: standalone sub-skill installer and openai.yaml untouched
+  assert.equal(existsSync(join(repoRoot, 'skills/app-slop-audit/scripts/install.mjs')), true)
+  assert.equal(existsSync(join(repoRoot, 'skills/app-slop-audit/agents/openai.yaml')), true)
 })

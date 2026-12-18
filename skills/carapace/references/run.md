@@ -48,6 +48,7 @@ Use when the repository is already set up with `.execution-plan-integrity.json` 
 | Role | Agent | Use for |
 |------|-------|---------|
 | Advisor | `carapace-advisor` | Read-only repo state inspection, fan-out feasibility analysis (`FAN-OUT READY` / `HYBRID` / `SEQUENTIAL ONLY` / `BATCH RESUME`), and copy-ready prompt generation |
+| Challenger | `carapace-challenger` | Read-only proof-only adversarial challenge (`interrogate` + 5-rung `blast-radius`, optionally fanned across `agents.panel.challengeModels` during `--delegate` `verify`) |
 | Fable | `carapace-fable` | Hardest logic/concurrency, bugs that survived Heavy investigation, or explicitly requested targeted design features |
 | Heavy | `carapace-heavy` | Unfamiliar/messy code, unclear root cause, complex cross-cutting architecture |
 | Careful | `carapace-careful` | Delicate refactors, invariant-heavy fixes, multi-step per-app audit `apply` branches with strict proof and ownership rules |
@@ -90,20 +91,19 @@ When the maintainer directs running steps in parallel:
      - The committed audit `toolkit` path, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), and the shared-code paths it must not modify;
      - The serialized command queue: every command that installs, builds, tests, serves, or measures must run via:
        `node <carapace-skill-path>/../app-slop-audit/assets/fanout/fanout.mjs run -- <command>`
-     - **Per-step worker obligations in the worktree**:
-       1. Implement strictly within its owned paths in `.worktree/<slice>`.
+     - **Per-step executor worker obligations in the worktree (`execute` only — never writes closure proof)**:
+       1. Implement strictly within its owned paths in `.worktree/<slice>` and record any `Discoveries` entries.
        2. For an `app-slop-audit` step, write `docs/audit/<audit>/<app>/fixes/<STEP>.json` with falsifiable proofs and run `node <carapace-skill-path>/../app-slop-audit/assets/checker/check-records.mjs <audit> <app>`.
-       3. Write the member's semantic closure proof at `<completionProofs.directory>/<STEP>.json` preserving the member's full register row verbatim in `closedRow` and working notes in `notes` (using single literal substrings for `evidence[].symbol` and `integration[].implementation` `#symbol`, never citing `check-execution-plan.mjs` in `verification[].command`, and listing `"supersedes": ["<EARLIER-ID>"]` if the step deletes a file from an earlier `DONE` proof).
-       4. Never edit `docs/execution-plan.md`: the coordinator marks members `DONE` on merge.
-       5. Run the step's verification gates (via `fanout.mjs run --`) and `check-execution-plan.mjs --root .worktree/<slice>`, then commit the step on `<branch>`.
-       6. Never touch unowned paths: if a step needs a shared path or maintainer decision, leave that step uncommitted/skipped, record the exact request or question in the final report, and continue with independent steps.
-5. **Adversarial Review, Ownership Verification, and Merge (Coordinator)**:
+       3. **Never write `<completionProofs.directory>/<STEP>.json`** and **never edit `docs/execution-plan.md`** during execution: only independent `verify <STEP>` writes the closure proof, and the coordinator marks members `DONE` on merge.
+       4. Run the step's verification gates (via `fanout.mjs run --`), then commit the executed implementation on `<branch>`.
+       5. Never touch unowned paths: if a step needs a shared path or maintainer decision, leave that step uncommitted/skipped, record the exact request or question in the final report, and continue with independent steps.
+5. **Adversarial Review, Ownership Verification, Proof Creation, and Merge (Coordinator)**:
    - As each worker's `<background-result>` arrives, process its branch one at a time from the main checkout:
      1. **Ownership check**: Run `node <carapace-skill-path>/../app-slop-audit/assets/fanout/fanout.mjs owns <branch> <owned-path>...`
      2. **Handle refused branches**: If `owns` refuses the branch for touching an unowned path, make the needed shared change on `main`, restore the batch base commit's version of that path on the worker branch, and re-run `owns`.
-     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member using an agent **other than** the worker that executed it (per `references/verify.md`), checking its commits (recording SHA-echo; if a verified branch is rebased before merge, confirm unchanged `git patch-id --stable` or re-verify), code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, `fixes/<STEP>.json`, and `<completionProofs.directory>/<STEP>.json`.
+     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member using an agent **other than** the worker that executed it (per `references/verify.md`), checking its commits (recording SHA-echo; if a verified branch is rebased before merge, confirm unchanged `git patch-id --stable` or re-verify), code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, and `fixes/<STEP>.json`. Only on full pass does `verify <STEP>` write `<completionProofs.directory>/<STEP>.json` (preserving the member's register row verbatim in `closedRow` and passing `check-execution-plan.mjs`).
      4. **Merge**: Merge into `main` with `git merge --no-ff <branch>`.
-     5. **Coordinator records**: Write any returned shared fix entries in `docs/audit/<audit>/shared/fixes/`, add returned helpers/checks to the toolkit, and mark each closed member `DONE` in the canonical register while keeping `NOW` on the `Batch:` row.
+     5. **Coordinator records**: Write any returned shared fix entries in `docs/audit/<audit>/shared/fixes/`, add returned helpers/checks to the toolkit, set `Phase: verified` on the member's plan, and mark each closed member `DONE` in the canonical register while keeping `NOW` on the `Batch:` row.
      6. **Verify & commit**: Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and commit on `main`.
      7. **Cleanup worktree & branch**: Run `git worktree remove .worktree/<slice>` and `git branch -d <branch>`.
 6. **Resolve Returned Questions & Close the Batch**:

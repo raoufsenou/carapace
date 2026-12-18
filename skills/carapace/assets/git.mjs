@@ -107,13 +107,16 @@ function emptyWorktreeAudit() {
 }
 
 // Local-only worktree auditor (never runs git fetch, git pull, or git push).
-function auditWorktrees(root, gitState, rows = []) {
+function auditWorktrees(root, gitState, rows = [], { spawn = spawnSync } = {}) {
   const base = emptyWorktreeAudit()
   if (!gitState?.isGitRepo || !Array.isArray(gitState.worktrees) || gitState.worktrees.length <= 1) {
     return base
   }
   const activeTargets = extractActiveBatchTargets(root, rows)
-  const linked = gitState.worktrees.slice(1)
+  const rootCanonical = canonicalPath(root)
+  const linked = gitState.worktrees
+    .slice(1)
+    .filter((wt) => canonicalPath(wt.path) !== rootCanonical)
   const items = []
   for (const wt of linked) {
     const wtPath = wt.path
@@ -125,26 +128,29 @@ function auditWorktrees(root, gitState, rows = []) {
 
     let trackedDirtyCount = 0
     let untrackedCount = 0
+    let statusFailed = false
     if (existsSync(wtPath)) {
-      const statusRun = spawnSync('git', ['status', '--porcelain'], {
+      const statusRun = spawn('git', ['status', '--porcelain'], {
         cwd: wtPath,
         encoding: 'utf8',
         timeout: 2000,
       })
       if (statusRun.status === 0) {
-        for (const rawLine of statusRun.stdout.split(/\r?\n/)) {
+        for (const rawLine of (statusRun.stdout ?? '').split(/\r?\n/)) {
           if (rawLine.length < 2) continue
           const code = rawLine.slice(0, 2)
           if (code === '??') untrackedCount += 1
           else if (code !== '!!') trackedDirtyCount += 1
         }
+      } else {
+        statusFailed = true
       }
     }
 
     let merged = false
     const targetRef = branch ? `refs/heads/${branch}` : head
     if (targetRef && gitState.headCommit) {
-      const ancestorRun = spawnSync('git', ['merge-base', '--is-ancestor', targetRef, 'HEAD'], {
+      const ancestorRun = spawn('git', ['merge-base', '--is-ancestor', targetRef, 'HEAD'], {
         cwd: root,
         encoding: 'utf8',
         timeout: 2000,
@@ -154,7 +160,7 @@ function auditWorktrees(root, gitState, rows = []) {
 
     let bucket
     if (inActiveBatch) bucket = 'active-batch'
-    else if (trackedDirtyCount > 0) bucket = 'review-wip'
+    else if (statusFailed || trackedDirtyCount > 0 || untrackedCount > 0) bucket = 'review-wip'
     else if (!merged) bucket = 'review-unmerged'
     else bucket = 'safe-to-prune'
 

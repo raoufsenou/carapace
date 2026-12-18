@@ -5,13 +5,10 @@ import { dirname, join, resolve } from 'node:path'
 import { afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
-  AGENT_EFFORT_LEVELS,
   AGENT_PANEL_KEYS,
-  AGENT_TIERS,
   CANONICAL_PLAN_PATH,
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
-  DEFAULT_AGENT_EFFORTS,
   DEFAULT_WORKFLOW,
   OPENCODE_MODEL_REF_PATTERN,
   WORKFLOW_KEYS,
@@ -119,6 +116,17 @@ function validateSchema(instance, schema = CONFIG_SCHEMA, rootSchema = schema, p
   if (Array.isArray(instance)) {
     if (typeof schema.minItems === 'number' && instance.length < schema.minItems) {
       errors.push(`${path}: array shorter than minItems ${schema.minItems}`)
+    }
+    if (schema.uniqueItems === true) {
+      const seen = new Set()
+      for (const item of instance) {
+        const key = JSON.stringify(item)
+        if (seen.has(key)) {
+          errors.push(`${path}: array contains duplicate item ${key}`)
+          break
+        }
+        seen.add(key)
+      }
     }
     if (schema.items) {
       for (let i = 0; i < instance.length; i += 1) {
@@ -252,21 +260,15 @@ test('JSON Schema and readExecutionConfig agree on valid and invalid configs (RE
   assert.ok(validateSchema(baseObject({ completionProofs: { directory: 'C:\\proofs' } })).length > 0)
 })
 
-test('agents block schema constants and validation stay in strict parity with readExecutionConfig (REQ-AC-1)', () => {
-  assert.deepEqual(Object.keys(CONFIG_SCHEMA.properties.agents.properties.tiers.properties), AGENT_TIERS)
-  assert.deepEqual(CONFIG_SCHEMA.$defs.agentEffort.enum, AGENT_EFFORT_LEVELS)
-  assert.deepEqual(Object.keys(DEFAULT_AGENT_EFFORTS), AGENT_TIERS)
-  for (const tier of AGENT_TIERS) {
-    assert.ok(AGENT_EFFORT_LEVELS.includes(DEFAULT_AGENT_EFFORTS[tier]), `default effort for ${tier} must be valid`)
-  }
+test('agents block schema and readExecutionConfig accept only packageManager, extraRules, and panel, and reject removed tiers (REQ-PGL-4)', () => {
+  assert.deepEqual(Object.keys(CONFIG_SCHEMA.properties.agents.properties), ['packageManager', 'extraRules', 'panel'])
+  assert.equal('tiers' in CONFIG_SCHEMA.properties.agents.properties, false)
+  assert.equal('agentEffort' in (CONFIG_SCHEMA.$defs ?? {}), false)
+  assert.equal('agentTierConfig' in (CONFIG_SCHEMA.$defs ?? {}), false)
 
-  const allTiers = Object.fromEntries(AGENT_TIERS.map((tier) => [tier, { effort: DEFAULT_AGENT_EFFORTS[tier] }]))
   const validCases = [
     ['absent agents', baseObject()],
     ['empty agents object', baseObject({ agents: {} })],
-    ['empty tiers object', baseObject({ agents: { tiers: {} } })],
-    ['partial tiers', baseObject({ agents: { tiers: { light: { effort: 'medium' }, careful: { effort: 'high' } } } })],
-    ['full tiers', baseObject({ agents: { tiers: allTiers } })],
     ['packageManager only', baseObject({ agents: { packageManager: 'pnpm' } })],
     ['empty extraRules array', baseObject({ agents: { extraRules: [] } })],
     ['populated extraRules', baseObject({ agents: { extraRules: ['Never run live install scripts.', 'Use strict TS.'] } })],
@@ -274,9 +276,9 @@ test('agents block schema constants and validation stay in strict parity with re
       'complete agents block',
       baseObject({
         agents: {
-          tiers: allTiers,
           packageManager: 'bun',
           extraRules: ['Keep migrations reversible.'],
+          panel: { challengeModels: ['anthropic/claude-opus-4-6'] },
         },
       }),
     ],
@@ -293,17 +295,9 @@ test('agents block schema constants and validation stay in strict parity with re
     ['agents is array', baseObject({ agents: [] })],
     ['agents is string', baseObject({ agents: 'pnpm' })],
     ['unknown agents key', baseObject({ agents: { maxParallel: 2 } })],
-    ['agents.tiers is null', baseObject({ agents: { tiers: null } })],
-    ['agents.tiers is array', baseObject({ agents: { tiers: [] } })],
-    ['unknown tier name', baseObject({ agents: { tiers: { turbo: { effort: 'high' } } } })],
-    ['tier config is null', baseObject({ agents: { tiers: { light: null } } })],
-    ['tier config is string', baseObject({ agents: { tiers: { light: 'low' } } })],
-    ['empty tier config {}', baseObject({ agents: { tiers: { careful: {} } } })],
-    ['tier model override only', baseObject({ agents: { tiers: { heavy: { model: 'opus' } } } })],
-    ['tier model alongside effort', baseObject({ agents: { tiers: { heavy: { effort: 'xhigh', model: 'opus' } } } })],
-    ['tier effort inherit', baseObject({ agents: { tiers: { careful: { effort: 'inherit' } } } })],
-    ['tier invalid effort string', baseObject({ agents: { tiers: { fable: { effort: 'ultra' } } } })],
-    ['tier non-string effort', baseObject({ agents: { tiers: { light: { effort: 1 } } } })],
+    ['removed agents.tiers empty object', baseObject({ agents: { tiers: {} } })],
+    ['removed agents.tiers populated', baseObject({ agents: { tiers: { light: { effort: 'low' }, careful: { effort: 'high' } } } })],
+    ['removed agents.tiers model override', baseObject({ agents: { tiers: { heavy: { model: 'anthropic/claude-opus-4-6' } } } })],
     ['empty packageManager', baseObject({ agents: { packageManager: '' } })],
     ['whitespace packageManager', baseObject({ agents: { packageManager: '   \t ' } })],
     ['non-string packageManager', baseObject({ agents: { packageManager: 42 } })],
@@ -319,16 +313,9 @@ test('agents block schema constants and validation stay in strict parity with re
   }
 })
 
-test('agents.panel schema and checker validation stay in strict parity and keep D-MODEL-INHERIT on all six tiers (REQ-OPC-1, REQ-OPC-2)', () => {
+test('agents.panel schema and checker validation stay in strict parity (REQ-OPC-1, REQ-OPC-2)', () => {
   assert.deepEqual(Object.keys(CONFIG_SCHEMA.$defs.agentPanelConfig.properties), AGENT_PANEL_KEYS)
   assert.equal(new RegExp(CONFIG_SCHEMA.$defs.openCodeModelRef.pattern).source, OPENCODE_MODEL_REF_PATTERN.source)
-
-  // REQ-OPC-1: per-tier model overrides remain strictly forbidden for all six standard tiers
-  for (const tier of AGENT_TIERS) {
-    const withModel = baseObject({ agents: { tiers: { [tier]: { effort: 'high', model: 'anthropic/claude-opus-4-6' } } } })
-    assert.ok(validateSchema(withModel).length > 0, `schema must reject agents.tiers.${tier}.model`)
-    assert.throws(() => readExecutionConfig(repo(JSON.stringify(withModel))), `checker must reject agents.tiers.${tier}.model`)
-  }
 
   const validCases = [
     ['empty panel object', baseObject({ agents: { panel: {} } })],
@@ -373,6 +360,16 @@ test('agents.panel schema and checker validation stay in strict parity and keep 
     ['duplicate hash in ref', baseObject({ agents: { panel: { challengeModels: ['anthropic/claude-opus-4-6#a#b'] } } })],
     ['internal whitespace in ref', baseObject({ agents: { panel: { challengeModels: ['anthropic/claude opus'] } } })],
     ['leading/trailing whitespace in ref', baseObject({ agents: { panel: { challengeModels: [' anthropic/claude-opus-4-6 '] } } })],
+    [
+      'duplicate model refs in challengeModels',
+      baseObject({
+        agents: {
+          panel: {
+            challengeModels: ['anthropic/claude-opus-4-6', 'anthropic/claude-opus-4-6'],
+          },
+        },
+      }),
+    ],
   ]
 
   for (const [label, obj] of invalidCases) {

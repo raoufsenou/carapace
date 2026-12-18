@@ -1,10 +1,7 @@
 import { isAbsolute, normalize, resolve, sep } from 'node:path'
 import {
-  AGENT_EFFORT_LEVELS,
-  AGENT_TIERS,
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
-  DEFAULT_AGENT_EFFORTS,
   DEFAULT_WORKFLOW,
   OPENCODE_MODEL_REF_PATTERN,
 } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
@@ -14,6 +11,30 @@ const DEFAULT_PROOF_DIR = 'docs/execution-proofs'
 const BAR_CELLS = 16
 const USAGE =
   'Usage: node status.mjs [--root repository] [--config repository-relative-path] [--json] [--check] [--prompt text] [--yolo] [--discuss] [--inline] [--delegate]'
+const RESERVED_TASK_IDS = new Set(['IDLE', 'NONE', 'SETUP'])
+const FALLBACK_TASK_ID_RE = /^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$/
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function taskIdPattern(id, flags = '') {
+  return new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, flags)
+}
+
+function taskIdMatches(haystack, id) {
+  return taskIdPattern(id, 'i').test(haystack)
+}
+
+function isFallbackTaskId(token) {
+  return (
+    typeof token === 'string' &&
+    token.length >= 2 &&
+    !RESERVED_TASK_IDS.has(token) &&
+    /[0-9.-]/.test(token) &&
+    FALLBACK_TASK_ID_RE.test(token)
+  )
+}
 
 function safeRelative(value) {
   if (typeof value !== 'string' || value.length === 0 || isAbsolute(value)) return null
@@ -41,7 +62,7 @@ export function commandPlan(args) {
       check = true
       continue
     }
-    if (flag === '--discuss' || flag === '--no-yolo') {
+    if (flag === '--discuss') {
       yolo = false
       continue
     }
@@ -149,18 +170,6 @@ function isPlainObject(value) {
 
 export function resolveAgents(config) {
   const rawAgents = isPlainObject(config?.agents) ? config.agents : {}
-  const rawTiers = isPlainObject(rawAgents.tiers) ? rawAgents.tiers : {}
-  const tiers = {}
-  for (const tier of AGENT_TIERS) {
-    const entry = isPlainObject(rawTiers[tier]) ? rawTiers[tier] : null
-    const effort =
-      typeof entry?.effort === 'string' && AGENT_EFFORT_LEVELS.includes(entry.effort)
-        ? entry.effort
-        : null
-    tiers[tier] = effort
-      ? { effort, source: 'config' }
-      : { effort: DEFAULT_AGENT_EFFORTS[tier], source: 'default' }
-  }
   const rawPm = typeof rawAgents.packageManager === 'string' ? rawAgents.packageManager.trim() : ''
   const packageManager = rawPm.length > 0 ? rawPm : null
   const packageManagerSource = packageManager ? 'config' : 'default'
@@ -176,15 +185,16 @@ export function resolveAgents(config) {
     if (rawPanel.challengeModels.length === 0) {
       panel = { challengeModels: [], enabled: false, source: 'config' }
     } else {
-      const challengeModels = rawPanel.challengeModels.filter(
+      const allValid = rawPanel.challengeModels.every(
         (entry) => typeof entry === 'string' && OPENCODE_MODEL_REF_PATTERN.test(entry),
       )
-      if (challengeModels.length > 0) {
-        panel = { challengeModels, enabled: true, source: 'config' }
+      const allUnique = new Set(rawPanel.challengeModels).size === rawPanel.challengeModels.length
+      if (allValid && allUnique) {
+        panel = { challengeModels: [...rawPanel.challengeModels], enabled: true, source: 'config' }
       }
     }
   }
-  return { tiers, packageManager, packageManagerSource, extraRules, panel }
+  return { packageManager, packageManagerSource, extraRules, panel }
 }
 
 export function resolveWorkflow(config) {
@@ -208,4 +218,15 @@ export function resolveWorkflow(config) {
   return { yolo, inline, maxVerifyRetries, maxRethinks }
 }
 
-export { DEFAULT_CONFIG, DEFAULT_PROOF_DIR, BAR_CELLS, USAGE, safeRelative }
+export {
+  DEFAULT_CONFIG,
+  DEFAULT_PROOF_DIR,
+  BAR_CELLS,
+  USAGE,
+  RESERVED_TASK_IDS,
+  safeRelative,
+  escapeRegExp,
+  taskIdPattern,
+  taskIdMatches,
+  isFallbackTaskId,
+}

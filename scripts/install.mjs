@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Installs carapace into OpenCode (~/.config/opencode or $OPENCODE_CONFIG_HOME / $XDG_CONFIG_HOME/opencode).
-// OpenCode receives drop-in skills, transformed V2 agents, and commands/carapace.md; no opencode.json(c) is written.
+// OpenCode receives drop-in skills, native V2 subagents, and commands/carapace.md; no opencode.json(c) is written.
 // Existing installs that differ from this checkout are refused unless --replace is passed.
 // Tests: node --test scripts/install.test.mjs
 
@@ -23,40 +23,20 @@ import { fileURLToPath } from 'node:url'
 
 const CHECKOUT = fileURLToPath(new URL('..', import.meta.url))
 const SKILL_PARTS = ['SKILL.md', 'agents', 'assets', 'references']
-const TARGET_NAMES = ['opencode']
-const DEFAULT_TARGET_NAMES = ['opencode']
-const USAGE = 'Usage: node scripts/install.mjs [--replace] [--target opencode|all]'
+const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger'])
+const USAGE = 'Usage: node scripts/install.mjs [--replace]'
+
+const OPENCODE_COMMAND = `---
+description: Carapace orchestration - execution plans, audits, and worker batches
+---
+
+Load the \`@carapace\` skill and follow it for this request: $ARGUMENTS
+`
 
 export function commandPlan(args) {
-  let replace = false
-  const selected = []
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index]
-    if (arg === '--replace') {
-      if (replace) throw new Error(USAGE)
-      replace = true
-      continue
-    }
-    if (arg === '--target') {
-      const value = args[++index]
-      if (!value || value.startsWith('-')) throw new Error(USAGE)
-      for (const item of value.split(',').map((part) => part.trim()).filter(Boolean)) {
-        if (item === 'all') {
-          for (const target of TARGET_NAMES) if (!selected.includes(target)) selected.push(target)
-        } else if (TARGET_NAMES.includes(item)) {
-          if (!selected.includes(item)) selected.push(item)
-        } else {
-          throw new Error(USAGE)
-        }
-      }
-      continue
-    }
-    throw new Error(USAGE)
-  }
-  return {
-    replace,
-    targets: selected.length > 0 ? selected : [...DEFAULT_TARGET_NAMES],
-  }
+  if (args.length === 0) return { replace: false }
+  if (args.length === 1 && args[0] === '--replace') return { replace: true }
+  throw new Error(USAGE)
 }
 
 function frontmatterName(path, kind) {
@@ -114,6 +94,41 @@ function collectCheckoutSkills(checkout) {
   })
 }
 
+function hasDeniedPermission(frontmatter, action) {
+  const pattern = new RegExp(
+    `^\\s*-\\s*action:\\s*${action}\\s*\\n\\s*resource:\\s*"\\*"\\s*\\n\\s*effect:\\s*deny\\s*$`,
+    'm',
+  )
+  return pattern.test(frontmatter)
+}
+
+export function validateOpenCodeAgent(agent) {
+  const text = agent.content.toString('utf8')
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
+  if (!match) throw new Error(`${agent.path} has no Markdown frontmatter block`)
+  const [, frontmatter, body] = match
+
+  if (/^(name|model|tools|effort):/m.test(frontmatter)) {
+    throw new Error(`${agent.path} contains forbidden legacy frontmatter (name, model, tools, or effort)`)
+  }
+  if (!/^description:\s*\S/m.test(frontmatter)) {
+    throw new Error(`${agent.path} frontmatter must declare description`)
+  }
+  if (!/^mode:\s*subagent\s*$/m.test(frontmatter)) {
+    throw new Error(`${agent.path} frontmatter must declare mode: subagent`)
+  }
+  if (!hasDeniedPermission(frontmatter, 'subagent')) {
+    throw new Error(`${agent.path} frontmatter permissions must deny subagent`)
+  }
+  if (READ_ONLY_AGENTS.has(agent.name) && !hasDeniedPermission(frontmatter, 'edit')) {
+    throw new Error(`${agent.path} frontmatter permissions must deny edit`)
+  }
+  if (body.includes('mcp__carapace__step') || body.includes('model: inherit') || body.includes('carapace:*')) {
+    throw new Error(`${agent.path} contains non-OpenCode legacy references (mcp__carapace__step, model: inherit, or carapace:*)`)
+  }
+  return agent
+}
+
 function collectCheckoutAgents(checkout) {
   const agentsDir = join(checkout, 'agents')
   if (!existsSync(agentsDir)) return []
@@ -123,42 +138,50 @@ function collectCheckoutAgents(checkout) {
     .sort()
 
   return entries.map((file) => {
+    const name = file.slice(0, -'.md'.length)
+    if (!/^[a-z0-9-]+$/.test(name)) {
+      throw new Error(`agents/${file} has an invalid agent filename: use lowercase letters, digits, and hyphens`)
+    }
     const path = join(agentsDir, file)
-    const name = frontmatterName(path, 'agent')
-    return { name, file: `${name}.md`, path, content: readFileSync(path) }
+    return validateOpenCodeAgent({ name, file, path, content: readFileSync(path) })
   })
 }
 
-function installSkillFolder({ skill, skillsRoot, replace }) {
-  const { name, root, files } = skill
-  const destination = join(skillsRoot, name)
-  const prefix = `.${name}-install-`
+function preflightSkill({ skill, skillsRoot, replace }) {
+  const destination = join(skillsRoot, skill.name)
+  const prefix = `.${skill.name}-install-`
   const left = (existsSync(skillsRoot) ? readdirSync(skillsRoot) : [])
     .filter((entry) => entry.startsWith(prefix))
     .map((entry) => join(skillsRoot, entry))
   if (left.length > 0) {
     throw new Error(
-      `An install of ${name} is still running or stopped part-way, leaving ${left.join(' and ')}: next/ holds its new copy and, in a replacement, previous/ the old one. If no install is running, move previous/ back to ${destination} when that is missing, delete the folder, and rerun.`,
+      `An install of ${skill.name} is still running or stopped part-way, leaving ${left.join(' and ')}: next/ holds its new copy and, in a replacement, previous/ the old one. If no install is running, move previous/ back to ${destination} when that is missing, delete the folder, and rerun.`,
     )
   }
   const present = lstatSync(destination, { throwIfNoEntry: false })
   if (present && !present.isDirectory()) {
-    throw new Error(`${destination} is not a folder: move it away to install ${name} there`)
+    throw new Error(`${destination} is not a folder: move it away to install ${skill.name} there`)
   }
-  if (present && within(realpathSync(root), realpathSync(destination))) {
+  if (present && within(realpathSync(skill.root), realpathSync(destination))) {
     throw new Error(`This checkout is in ${destination}: install from a checkout kept elsewhere`)
   }
-  const changes = present ? differences(files, destination) : []
-  if (present && changes.length === 0) return { kind: 'skill', name, destination, action: 'current', changes }
-  if (present && !replace) {
+  const changes = present ? differences(skill.files, destination) : []
+  if (present && changes.length > 0 && !replace) {
     throw new Error(`${destination} differs from this checkout:\n${listed(changes)}\nRerun with --replace to replace it.`)
+  }
+  return { skill, destination, prefix, present: Boolean(present), changes }
+}
+
+function writeSkillFolder({ skill, skillsRoot, destination, prefix, present, changes }) {
+  if (present && changes.length === 0) {
+    return { kind: 'skill', name: skill.name, destination, action: 'current', changes }
   }
   mkdirSync(skillsRoot, { recursive: true })
   const work = mkdtempSync(join(skillsRoot, prefix))
   const next = join(work, 'next')
   const previous = join(work, 'previous')
   try {
-    for (const [path, content] of files) {
+    for (const [path, content] of skill.files) {
       mkdirSync(dirname(join(next, path)), { recursive: true })
       writeFileSync(join(next, path), content)
     }
@@ -170,198 +193,48 @@ function installSkillFolder({ skill, skillsRoot, replace }) {
     throw error
   }
   rmSync(work, { recursive: true, force: true })
-  return { kind: 'skill', name, destination, action: present ? 'replaced' : 'installed', changes }
+  return { kind: 'skill', name: skill.name, destination, action: present ? 'replaced' : 'installed', changes }
 }
 
-function installAgentFile({ agent, agentsRoot, replace }) {
-  const destination = join(agentsRoot, agent.file)
+function preflightFile({ destination, fileLabel, content, replace, notFileMessage }) {
   const present = lstatSync(destination, { throwIfNoEntry: false })
   if (present && !present.isFile()) {
-    throw new Error(`${destination} is not a file: move it away to install ${agent.name} there`)
+    throw new Error(notFileMessage)
   }
-  if (present) {
-    const existing = readFileSync(destination)
-    if (existing.equals(agent.content)) {
-      return { kind: 'agent', name: agent.name, destination, action: 'current', changes: [] }
-    }
-    const changes = [`${agent.file} (changed)`]
-    if (!replace) {
-      throw new Error(`${destination} differs from this checkout:\n${listed(changes)}\nRerun with --replace to replace it.`)
-    }
-    mkdirSync(agentsRoot, { recursive: true })
-    const temp = join(agentsRoot, `.${agent.name}-install-${process.pid}-${Date.now()}.tmp`)
-    writeFileSync(temp, agent.content)
-    renameSync(temp, destination)
-    return { kind: 'agent', name: agent.name, destination, action: 'replaced', changes }
-  }
-  mkdirSync(agentsRoot, { recursive: true })
-  const temp = join(agentsRoot, `.${agent.name}-install-${process.pid}-${Date.now()}.tmp`)
-  writeFileSync(temp, agent.content)
-  renameSync(temp, destination)
-  return { kind: 'agent', name: agent.name, destination, action: 'installed', changes: [] }
-}
-
-const OPENCODE_ADVISOR = 'carapace-advisor'
-// Each entry must match at least once across the agent set. A changed upstream phrase fails the
-// install loudly instead of shipping an OpenCode agent with stale frontmatter/tool prose.
-export const OPENCODE_BODY_REPLACEMENTS = [
-  ["You run on the orchestrator's live model via frontmatter `model: inherit`.", "You inherit the orchestrator's live model because OpenCode subagents inherit the parent session model."],
-  ['via `model: inherit`.', 'because OpenCode subagents inherit the parent session model.'],
-  ['Your tool allowlist excludes `Agent`, so re-delegation is impossible.', 'OpenCode permissions deny the `subagent` action, so re-delegation is impossible.'],
-  [
-    'tell the orchestrator to spawn `carapace:*` agents **without** an Agent `model` parameter (omit it entirely) so workers inherit the orchestrator session model.',
-    'tell the orchestrator to spawn `carapace-*` subagents **without** a `model` override so workers inherit the orchestrator session model.',
-  ],
-]
-
-function transformOpenCodeAgentContent(agent, matched) {
-  const text = agent.content.toString('utf8')
-  const parts = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
-  if (!parts) throw new Error(`${agent.path} has no Markdown frontmatter block`)
-  const frontmatter = parts[1].split('\n').filter((line) => !/^(name|model|tools):/.test(line))
-  const permissions = agent.name === OPENCODE_ADVISOR
-    ? [
-        '  - action: edit',
-        '    resource: "*"',
-        '    effect: deny',
-        '  - action: subagent',
-        '    resource: "*"',
-        '    effect: deny',
-      ]
-    : ['  - action: subagent', '    resource: "*"', '    effect: deny']
-
-  let body = parts[2]
-  for (const [from, to] of OPENCODE_BODY_REPLACEMENTS) {
-    if (body.includes(from)) {
-      matched?.add(from)
-      body = body.replaceAll(from, to)
-    }
-  }
-  const transformedBody = body
-    .split('\n')
-    .filter((line) => !(line.startsWith('- **Progress reporting**:') && line.includes('mcp__carapace__step')))
-    .join('\n')
-  return `---\n${[...frontmatter, 'mode: subagent', 'permissions:', ...permissions].join('\n')}\n---\n${transformedBody}`
-}
-
-function finalizeOpenCodeAgent(agent, content) {
-  if (/^(name|model|tools):/m.test(content.split('---\n')[1]) || content.includes('mcp__carapace__step') || content.includes('model: inherit')) {
-    throw new Error(`${agent.path} transform left deprecated or non-OpenCode fields in the OpenCode output`)
-  }
-  return { ...agent, content: Buffer.from(content, 'utf8') }
-}
-
-export function toOpenCodeAgent(agent) {
-  return finalizeOpenCodeAgent(agent, transformOpenCodeAgentContent(agent))
-}
-
-export function toOpenCodeAgents(agents) {
-  const matched = new Set()
-  const drafts = agents.map((agent) => ({ agent, content: transformOpenCodeAgentContent(agent, matched) }))
-  const unmatched = OPENCODE_BODY_REPLACEMENTS.map(([from]) => from).filter((from) => !matched.has(from))
-  if (unmatched.length > 0) {
-    throw new Error(
-      `OpenCode agent transform found unmatched OPENCODE_BODY_REPLACEMENTS entries (${unmatched.length}):\n${listed(unmatched)}`,
-    )
-  }
-  return drafts.map(({ agent, content }) => finalizeOpenCodeAgent(agent, content))
-}
-
-const OPENCODE_COMMAND = `---
-description: Carapace orchestration - execution plans, audits, and worker batches
----
-
-Load the \`@carapace\` skill and follow it for this request: $ARGUMENTS
-`
-
-const openCodeCommandPath = (home) => join(home, 'commands', 'carapace.md')
-
-function checkOpenCodeCommand(home, replace) {
-  const destination = openCodeCommandPath(home)
-  const present = lstatSync(destination, { throwIfNoEntry: false })
-  if (!present) return false
-  if (!present.isFile()) {
-    throw new Error(`${destination} is not a file: move it away to install the carapace command there`)
-  }
-  const changed = !readFileSync(destination).equals(Buffer.from(OPENCODE_COMMAND))
+  const changed = Boolean(present) && !readFileSync(destination).equals(content)
   if (changed && !replace) {
-    throw new Error(`${destination} differs from this checkout:\n- carapace.md (changed)\nRerun with --replace to replace it.`)
+    throw new Error(`${destination} differs from this checkout:\n- ${fileLabel} (changed)\nRerun with --replace to replace it.`)
   }
-  return changed
+  return { destination, fileLabel, content, present: Boolean(present), changed }
 }
 
-function installOpenCodeCommand({ home, replace, changed }) {
-  const destination = openCodeCommandPath(home)
-  if (!changed && existsSync(destination)) {
-    const item = { kind: 'command', name: 'carapace', destination, action: 'current', changes: [] }
-    return { target: 'opencode', home, action: 'current', items: [item] }
-  }
+function writeFileAtomic({ destination, content, prefix }) {
   mkdirSync(dirname(destination), { recursive: true })
-  const temp = join(dirname(destination), `.carapace-install-${process.pid}-${Date.now()}.tmp`)
-  writeFileSync(temp, OPENCODE_COMMAND)
-  renameSync(temp, destination)
-  const action = changed ? 'replaced' : 'installed'
-  const item = {
-    kind: 'command',
-    name: 'carapace',
-    destination,
-    action,
-    changes: changed ? ['carapace.md (changed)'] : [],
+  const temp = join(dirname(destination), `.${prefix}-install-${process.pid}-${Date.now()}.tmp`)
+  try {
+    writeFileSync(temp, content)
+    renameSync(temp, destination)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
   }
-  return { target: 'opencode', home, action, items: [item] }
 }
 
-function installSkillAndAgentHarness({ target, home, skills, agents, replace }) {
-  const skillsRoot = join(home, 'skills')
-  const agentsRoot = join(home, 'agents')
-
-  // Preflight all skills and agents before mutating anything in this harness.
-  for (const skill of skills) {
-    const destination = join(skillsRoot, skill.name)
-    const prefix = `.${skill.name}-install-`
-    const left = (existsSync(skillsRoot) ? readdirSync(skillsRoot) : [])
-      .filter((entry) => entry.startsWith(prefix))
-      .map((entry) => join(skillsRoot, entry))
-    if (left.length > 0) {
-      throw new Error(
-        `An install of ${skill.name} is still running or stopped part-way, leaving ${left.join(' and ')}: next/ holds its new copy and, in a replacement, previous/ the old one. If no install is running, move previous/ back to ${destination} when that is missing, delete the folder, and rerun.`,
-      )
-    }
-    const present = lstatSync(destination, { throwIfNoEntry: false })
-    if (present && !present.isDirectory()) {
-      throw new Error(`${destination} is not a folder: move it away to install ${skill.name} there`)
-    }
-    if (present && within(realpathSync(skill.root), realpathSync(destination))) {
-      throw new Error(`This checkout is in ${destination}: install from a checkout kept elsewhere`)
-    }
-    if (present && !replace) {
-      const changes = differences(skill.files, destination)
-      if (changes.length > 0) {
-        throw new Error(`${destination} differs from this checkout:\n${listed(changes)}\nRerun with --replace to replace it.`)
-      }
-    }
+function commitFile({ kind, name, destination, fileLabel, content, present, changed }) {
+  if (present && !changed) {
+    return { kind, name, destination, action: 'current', changes: [] }
   }
-  for (const agent of agents) {
-    const destination = join(agentsRoot, agent.file)
-    const present = lstatSync(destination, { throwIfNoEntry: false })
-    if (present && !present.isFile()) {
-      throw new Error(`${destination} is not a file: move it away to install ${agent.name} there`)
-    }
-    if (present && !replace && !readFileSync(destination).equals(agent.content)) {
-      throw new Error(`${destination} differs from this checkout:\n- ${agent.file} (changed)\nRerun with --replace to replace it.`)
-    }
-  }
+  writeFileAtomic({ destination, content, prefix: name })
+  const action = present ? 'replaced' : 'installed'
+  return { kind, name, destination, action, changes: changed ? [`${fileLabel} (changed)`] : [] }
+}
 
-  const items = [
-    ...skills.map((skill) => installSkillFolder({ skill, skillsRoot, replace })),
-    ...agents.map((agent) => installAgentFile({ agent, agentsRoot, replace })),
-  ]
-  const action = items.some((item) => item.action === 'replaced')
+function summarizeAction(items) {
+  return items.some((item) => item.action === 'replaced')
     ? 'replaced'
     : items.some((item) => item.action === 'installed')
       ? 'installed'
       : 'current'
-  return { target, home, action, items }
 }
 
 function defaultOpenCodeHome() {
@@ -375,28 +248,49 @@ export function install({
   checkout = CHECKOUT,
   opencodeHome = defaultOpenCodeHome(),
   replace = false,
-  targets = DEFAULT_TARGET_NAMES,
 } = {}) {
   const skills = collectCheckoutSkills(checkout)
   const agents = collectCheckoutAgents(checkout)
-  const results = []
+  const skillsRoot = join(opencodeHome, 'skills')
+  const agentsRoot = join(opencodeHome, 'agents')
+  const commandDestination = join(opencodeHome, 'commands', 'carapace.md')
+  const commandBuffer = Buffer.from(OPENCODE_COMMAND, 'utf8')
 
-  for (const target of targets) {
-    if (target === 'opencode') {
-      const commandChanged = checkOpenCodeCommand(opencodeHome, replace)
-      results.push(installSkillAndAgentHarness({
-        target: 'opencode',
-        home: opencodeHome,
-        skills,
-        agents: toOpenCodeAgents(agents),
-        replace,
-      }))
-      results.push(installOpenCodeCommand({ home: opencodeHome, replace, changed: commandChanged }))
-    } else {
-      throw new Error(`Unknown target: ${target}`)
-    }
+  // Preflight all skills, agents, and the slash command before mutating anything on disk.
+  const skillPlans = skills.map((skill) => preflightSkill({ skill, skillsRoot, replace }))
+  const agentPlans = agents.map((agent) => ({
+    kind: 'agent',
+    name: agent.name,
+    ...preflightFile({
+      destination: join(agentsRoot, agent.file),
+      fileLabel: agent.file,
+      content: agent.content,
+      replace,
+      notFileMessage: `${join(agentsRoot, agent.file)} is not a file: move it away to install ${agent.name} there`,
+    }),
+  }))
+  const commandPlanItem = {
+    kind: 'command',
+    name: 'carapace',
+    ...preflightFile({
+      destination: commandDestination,
+      fileLabel: 'carapace.md',
+      content: commandBuffer,
+      replace,
+      notFileMessage: `${commandDestination} is not a file: move it away to install the carapace command there`,
+    }),
   }
-  return results
+
+  const harnessItems = [
+    ...skillPlans.map((plan) => writeSkillFolder({ ...plan, skillsRoot })),
+    ...agentPlans.map((plan) => commitFile(plan)),
+  ]
+  const commandItem = commitFile(commandPlanItem)
+
+  return [
+    { target: 'opencode', home: opencodeHome, action: summarizeAction(harnessItems), items: harnessItems },
+    { target: 'opencode', home: opencodeHome, action: commandItem.action, items: [commandItem] },
+  ]
 }
 
 function formatResult(result) {

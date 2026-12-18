@@ -90,10 +90,10 @@ consulting another document merely to discover what is current.
 ## 4. Migrate without reprioritizing
 
 Create stable semantic IDs and preserve existing order. Use exactly one current task when an ordered task
-is authorized and executable. Use `IDLE` when only unordered `OPEN` or `DEFERRED` work remains and no item
+is authorized and executable. Use `IDLE` when only unordered `DEFERRED` work remains and no item
 is currently authorized and executable; record its reason and observable resume condition. Use terminal
-`NONE` only when no ordered or unordered work remains. Place known but unordered work under `OPEN`; place
-intentionally inactive work under `DEFERRED` with its existing trigger.
+`NONE` only when no ordered or unordered work remains. Place inactive or undecided work under `DEFERRED`
+with its explicit reactivation trigger or owner decision.
 
 Do not let design, decision, validation or documentation completion stand in for implementation. When
 those artifacts select or require delivery, create or retain the stable implementation task that owns it.

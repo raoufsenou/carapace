@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "taskId": "OC-PLAN-GRAMMAR-LOCK",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-PGL-1",
+      "statement": "Remove OPEN completely from the execution-plan state vocabulary so only DONE, NOW, QUEUED, and DEFERRED exist",
+      "source": {
+        "path": "docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md",
+        "anchor": "REQ-PGL-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/execution-register.mjs",
+          "symbol": "STATES"
+        },
+        {
+          "path": "skills/execution-plan-integrity/scripts/validate.mjs",
+          "symbol": "validateSkill"
+        },
+        {
+          "path": "skills/execution-plan-integrity/references/contract.md",
+          "symbol": "DEFERRED"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "DEFERRED"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/assets/checker/execution-register.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PGL-2",
+      "statement": "Enforce one fixed canonical docs/execution-plan.md skeleton, reject extra H2 bloat/local paths/session scratch, allow ordered-queue/deferred-backlog dividers, and cap DONE Work cells at 60 words",
+      "source": {
+        "path": "docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md",
+        "anchor": "REQ-PGL-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "checkCanonicalStructure"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/execution-register.mjs",
+          "symbol": "DONE_WORK_WORD_LIMIT"
+        },
+        {
+          "path": "skills/carapace/references/setup.md",
+          "symbol": "<!-- ordered-queue -->"
+        },
+        {
+          "path": "docs/execution-plan.md",
+          "symbol": "<!-- ordered-queue -->"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/assets/checker/execution-register.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PGL-3",
+      "statement": "Delete dead agents.tiers (effort) config surface and --no-yolo CLI/prompt alias in one wave",
+      "source": {
+        "path": "docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md",
+        "anchor": "REQ-PGL-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+          "symbol": "agentPanelConfig"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "readExecutionConfig"
+        },
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "resolveAgents"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "parseYoloFlag"
+        },
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "agents.packageManager"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PGL-4",
+      "statement": "Synchronize artifact.mjs SHA-256 checksums, expand mutation/config/status/reference tests, and pass full repository verification",
+      "source": {
+        "path": "docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md",
+        "anchor": "REQ-PGL-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/scripts/artifact.mjs",
+          "symbol": "ARTIFACT_SHA256"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/execution-register.test.mjs",
+          "symbol": "checkCanonicalStructure"
+        },
+        {
+          "path": "skills/execution-plan-integrity/tests/config.test.mjs",
+          "symbol": "REQ-PGL-4"
+        },
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "REQ-PGL-4"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-PLAN-GRAMMAR-LOCK"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node skills/execution-plan-integrity/scripts/validate.mjs && node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    ".execution-plan-integrity.json",
+    "agents/carapace-advisor.md",
+    "docs/execution-plan.md",
+    "docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/assets/config.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/requirements.md",
+    "skills/carapace/references/setup.md",
+    "skills/execution-plan-integrity/AGENTS.md",
+    "skills/execution-plan-integrity/README.md",
+    "skills/execution-plan-integrity/SKILL.md",
+    "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+    "skills/execution-plan-integrity/assets/checker/execution-register.mjs",
+    "skills/execution-plan-integrity/assets/checker/execution-register.test.mjs",
+    "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+    "skills/execution-plan-integrity/references/completion-proof.md",
+    "skills/execution-plan-integrity/references/contract.md",
+    "skills/execution-plan-integrity/references/migration.md",
+    "skills/execution-plan-integrity/scripts/artifact.mjs",
+    "skills/execution-plan-integrity/scripts/validate.mjs",
+    "skills/execution-plan-integrity/tests/config.test.mjs"
+  ],
+  "integration": [
+    {
+      "entryPoint": "checkExecutionProject()",
+      "implementation": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs#checkCanonicalStructure",
+      "consumer": "skills/execution-plan-integrity/assets/checker/execution-register.test.mjs"
+    },
+    {
+      "entryPoint": "checkExecutionRegisterText()",
+      "implementation": "skills/execution-plan-integrity/assets/checker/execution-register.mjs#DONE_WORK_WORD_LIMIT",
+      "consumer": "skills/execution-plan-integrity/assets/checker/execution-register.test.mjs"
+    },
+    {
+      "entryPoint": "resolveAgents()",
+      "implementation": "skills/carapace/assets/config.mjs#resolveAgents",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "An adversarial canonical plan mimicking dz-monorepo-experiment bloat (extra ## Working notes / ## Current branch map headings, /Users/... local paths, cwd/substep scratch, OPEN row, 72-word DONE row) is caught by checkExecutionProject",
+      "kind": "test",
+      "command": "node --test skills/execution-plan-integrity/assets/checker/execution-register.test.mjs",
+      "evidence": "Rung-4 temporary-repo probe caught all 9 expected violations including forbidden section headings, machine-local paths, session scratch, invalid state OPEN, and DONE word-limit overflow",
+      "result": "passed"
+    },
+    {
+      "assertion": "Config containing removed agents.tiers or CLI/prompt containing removed --no-yolo fails strict validation",
+      "kind": "test",
+      "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs skills/carapace/assets/status.test.mjs",
+      "evidence": "config.test.mjs rejects agents.tiers in both JSON Schema and readExecutionConfig; status.test.mjs asserts status.mjs --check rejects agents.tiers and commandPlan(['--no-yolo']) throws",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "outOfScope": [
+    "No live scripts/install.mjs invocation against any user home directory.",
+    "Standalone sub-skill installers and openai.yaml files inside skills/execution-plan-integrity/ and skills/app-slop-audit/ remain untouched."
+  ],
+  "closedRow": "| 24 | `OC-PLAN-GRAMMAR-LOCK` | `IMPLEMENTATION` | `NOW` | Delete `OPEN` from the execution-plan grammar, enforce one fixed canonical `docs/execution-plan.md` skeleton (one H1, optional `## Decisions in Force` only, no local paths/scratch, `<= 60`-word `DONE` rows, `<!-- ordered-queue -->` / `<!-- deferred-backlog -->` divider comments), delete dead `agents.tiers` (`effort`) and `--no-yolo` alias across schema/checker/config/prompt/docs/tests, and sync `artifact.mjs` checksums. Closes when `execution-register.test.mjs`, `config.test.mjs`, `status.test.mjs`, `validate.mjs`, and `node scripts/verify.mjs` pass. | `D-PLAN-GRAMMAR-AND-AUDIT-REBUILD` `docs/plans/OC-PLAN-GRAMMAR-LOCK-design.md` `REQ-PGL-1`..`REQ-PGL-4`. |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline).",
+    "Standalone sub-skill installers and openai.yaml files left untouched per maintainer direction."
+  ],
+  "unverified": []
+}

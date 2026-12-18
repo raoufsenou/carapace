@@ -1,4 +1,10 @@
 import { CANONICAL_PLAN_PATH } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
+import {
+  RESERVED_TASK_IDS,
+  isFallbackTaskId,
+  taskIdMatches,
+  taskIdPattern,
+} from './config.mjs'
 
 function appendStaleWorktreeOption(result, gitState) {
   const audit = gitState?.worktreeAudit
@@ -345,7 +351,7 @@ function buildStageAndOptionsCore(status) {
           id: 'plan',
           label: `Queue a new task in ${CANONICAL_PLAN_PATH}`,
           recommended: false,
-          command: '/carapace plan ',
+          command: '/carapace plan',
         },
       ],
     }
@@ -417,7 +423,7 @@ function buildStageAndOptionsCore(status) {
   rawOptions.push({
     id: 'plan',
     label: `Plan and queue a new task in ${CANONICAL_PLAN_PATH}`,
-    command: '/carapace',
+    command: '/carapace plan',
   })
   for (const item of unorderedRows.slice(0, 2)) {
     const workPreview = item.work ? `: ${item.work.slice(0, 70)}` : ''
@@ -455,12 +461,12 @@ function buildStageAndOptionsCore(status) {
   }
 }
 
-// Mode flags (`--yolo`, `--discuss`, `--no-yolo` alias, `--inline`, `--delegate`) are
+// Mode flags (`--yolo`, `--discuss`, `--inline`, `--delegate`) are
 // execution-mode instructions, not part of the request text. Each must appear as a
 // standalone token; when both flags of a pair appear, the last one wins.
-const YOLO_FLAGS_RE = /(?<=^|\s)(--yolo|--discuss|--no-yolo)(?=\s|$)/gi
+const YOLO_FLAGS_RE = /(?<=^|\s)(--yolo|--discuss)(?=\s|$)/gi
 const INLINE_FLAGS_RE = /(?<=^|\s)(--inline|--delegate)(?=\s|$)/gi
-const ALL_MODE_FLAGS_RE = /(?<=^|\s)(?:--yolo|--discuss|--no-yolo|--inline|--delegate)(?=\s|$)/gi
+const ALL_MODE_FLAGS_RE = /(?<=^|\s)(?:--yolo|--discuss|--inline|--delegate)(?=\s|$)/gi
 
 export function parseYoloFlag(text) {
   if (typeof text !== 'string' || !text) return null
@@ -488,7 +494,6 @@ function stripModeFlags(text) {
   return text.replace(ALL_MODE_FLAGS_RE, ' ').replace(/\s+/g, ' ').trim()
 }
 
-const RESERVED_NOW_VALUES = new Set(['IDLE', 'NONE', 'SETUP'])
 const AUDIT_KEYWORDS_RE = /(?<![A-Za-z0-9_-])(?:re-?)?audit(?![A-Za-z0-9_-])/i
 const UI_AUDIT_SCOPE_RE = /(?:(?<!non-)\bui\b|\b(?:screens?|layout|visual|frontend|rendered)\b)/i
 const NON_UI_AUDIT_SCOPE_RE = /\b(?:backend|data|api|cli|code|non-?ui)\b/i
@@ -497,28 +502,11 @@ const DEV_SERVER_KEYWORDS_RE =
   /(?<![A-Za-z0-9_-])(?:dev server|serve|browser|capture|screenshot|rendered app)(?![A-Za-z0-9_-])/i
 
 function hasRunnableNow(value) {
-  return typeof value === 'string' && value.length > 0 && !RESERVED_NOW_VALUES.has(value.toUpperCase())
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function taskIdMatches(haystack, id) {
-  return new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, 'i').test(haystack)
+  return typeof value === 'string' && value.length > 0 && !RESERVED_TASK_IDS.has(value.toUpperCase())
 }
 
 function hasBypass(source, specificPattern) {
   return specificPattern.test(source) || /\bproceed\s+without\s*:/i.test(source)
-}
-
-function isFallbackTaskId(token) {
-  return (
-    token.length >= 2 &&
-    !RESERVED_NOW_VALUES.has(token) &&
-    /[0-9.-]/.test(token) &&
-    /^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)*$/.test(token)
-  )
 }
 
 function isBareTaskIdPrompt(command, knownIdSetUpper) {
@@ -551,13 +539,13 @@ function extractFirstTaskIdFromCommand(cleanCommand, status) {
   for (const row of [...(status?.rows ?? []), ...(status?.unorderedRows ?? [])]) {
     if (typeof row?.id !== 'string' || !row.id) continue
     const upper = row.id.toUpperCase()
-    if (RESERVED_NOW_VALUES.has(upper) || knownByUpper.has(upper)) continue
+    if (RESERVED_TASK_IDS.has(upper) || knownByUpper.has(upper)) continue
     knownByUpper.set(upper, row.id)
     knownIds.push(row.id)
   }
   const hits = []
   for (const id of knownIds) {
-    const match = new RegExp(`(?<![A-Za-z0-9._-])${escapeRegExp(id)}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, 'i').exec(cleanCommand)
+    const match = taskIdPattern(id, 'i').exec(cleanCommand)
     if (match) hits.push({ id, index: match.index })
   }
   if (hits.length > 0) {
@@ -585,7 +573,7 @@ export function parsePromptAction(rawPrompt, status = {}) {
   for (const row of [...(status?.rows ?? []), ...(status?.unorderedRows ?? [])]) {
     if (typeof row?.id !== 'string' || !row.id) continue
     const upper = row.id.toUpperCase()
-    if (!RESERVED_NOW_VALUES.has(upper)) knownIdSetUpper.add(upper)
+    if (!RESERVED_TASK_IDS.has(upper)) knownIdSetUpper.add(upper)
   }
   const matchedId = extractFirstTaskIdFromCommand(cleanCommand, status)
   const fallbackNow = hasRunnableNow(status?.now) ? status.now : null
@@ -644,14 +632,42 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
   const conflicts = []
   const warnings = []
-  const action = parsePromptAction(rawPrompt, status)
+  const action = status?.action?.kind ? status.action : parsePromptAction(rawPrompt, status)
   const isSetup = /^(?:setup|init|initialize|migrate)\b/i.test(cleanCommand)
   const isVerifyOnly =
     action.kind === 'verify-repo' &&
     !/\b(?:run|execute|apply|fix|implement|build|add|refactor|create|update|change|remove|delete)\b/i.test(cleanCommand)
   const isReadOnlyAction =
-    action.kind === 'help' || action.kind === 'sharpen' || action.kind === 'challenge' || isVerifyOnly
+    action.kind === 'help' ||
+    action.kind === 'sharpen' ||
+    action.kind === 'challenge' ||
+    action.kind === 'pause' ||
+    isVerifyOnly
   if (isReadOnlyAction) return { hasConflict: false, conflicts: [], warnings: [] }
+
+  if (action.kind === 'cleanup') {
+    if (status.gitState?.outerGitRoot) {
+      conflicts.push({
+        kind: 'uninitialized-git-subdirectory',
+        message: `Target directory is not a git repository (.git is missing) and sits inside parent git repository ${status.gitState.outerGitRoot}. Running git or Carapace workflows here without initializing git first will traverse into ${status.gitState.outerGitRoot}.`,
+        options: [
+          {
+            id: 'init-git-first',
+            label: 'Initialize git repository and Carapace in this directory first (Recommended)',
+            recommended: true,
+            command: '/carapace setup',
+          },
+          {
+            id: 'verify-only',
+            label: 'Run read-only status check',
+            recommended: false,
+            command: '/carapace verify',
+          },
+        ],
+      })
+    }
+    return { hasConflict: conflicts.length > 0, conflicts, warnings: [] }
+  }
 
   const activeNow = Boolean(status.initialized) && hasRunnableNow(status.now)
   if (activeNow && status.capabilities?.uncommittedChange?.changed === true) {
@@ -680,13 +696,13 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   for (const row of [...(status.rows ?? []), ...(status.unorderedRows ?? [])]) {
     if (typeof row?.id !== 'string' || !row.id) continue
     const upper = row.id.toUpperCase()
-    if (!RESERVED_NOW_VALUES.has(upper)) knownIdSetUpper.add(upper)
+    if (!RESERVED_TASK_IDS.has(upper)) knownIdSetUpper.add(upper)
   }
   const mentionsKnownRow = (status.rows ?? []).some(
-    (row) => typeof row?.id === 'string' && row.id && !RESERVED_NOW_VALUES.has(row.id.toUpperCase()) && taskIdMatches(cleanCommand, row.id),
+    (row) => typeof row?.id === 'string' && row.id && !RESERVED_TASK_IDS.has(row.id.toUpperCase()) && taskIdMatches(cleanCommand, row.id),
   )
   const mentionsKnownUnordered = (status.unorderedRows ?? []).some(
-    (row) => typeof row?.id === 'string' && row.id && !RESERVED_NOW_VALUES.has(row.id.toUpperCase()) && taskIdMatches(cleanCommand, row.id),
+    (row) => typeof row?.id === 'string' && row.id && !RESERVED_TASK_IDS.has(row.id.toUpperCase()) && taskIdMatches(cleanCommand, row.id),
   )
   const mentionsKnownTask = mentionsKnownRow || mentionsKnownUnordered
 
@@ -840,7 +856,10 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
   if (status.interruptedSteps?.length > 0) {
     const step = status.interruptedSteps[0]
-    if (!taskIdMatches(cleanCommand, step.id)) {
+    const targetsStep =
+      taskIdMatches(cleanCommand, step.id) ||
+      (typeof action.taskId === 'string' && action.taskId.toUpperCase() === step.id.toUpperCase())
+    if (!targetsStep) {
       conflicts.push({
         kind: 'interrupted-step',
         message: `Step ${step.id} already has closure artifacts on disk (${step.files.join(', ')}) while its register row is still ${step.state}. Starting other work now would leave the register and proofs out of sync.`,
@@ -863,7 +882,10 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   }
 
   const extraWorktrees = (status.gitState?.worktrees ?? []).length > 1
-  const targetsActiveNow = hasRunnableNow(status.now) && taskIdMatches(cleanCommand, status.now)
+  const targetsActiveNow =
+    hasRunnableNow(status.now) &&
+    (taskIdMatches(cleanCommand, status.now) ||
+      (typeof action.taskId === 'string' && action.taskId.toUpperCase() === status.now.toUpperCase()))
   if ((status.isBatch || extraWorktrees) && !targetsActiveNow) {
     const asksMutation =
       /\b(?:run|execute|apply|fix|implement|build|add|refactor|create)\b/i.test(cleanCommand) ||
@@ -1008,7 +1030,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   if (noActiveNowTask) {
     conflicts.push({
       kind: 'no-active-now-task',
-      message: `NOW is currently ${status.now} in ${CANONICAL_PLAN_PATH}; there is no active NOW task to execute until an OPEN/DEFERRED item is promoted or a new task is planned.`,
+      message: `NOW is currently ${status.now} in ${CANONICAL_PLAN_PATH}; there is no active NOW task to execute until a DEFERRED item is promoted or a new task is planned.`,
       options: status.options ?? [],
     })
   }
