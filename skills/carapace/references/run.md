@@ -42,6 +42,7 @@ Use when the repository is already set up with `.execution-plan-integrity.json` 
 - Inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) from `status.mjs --json` into every delegated worker brief (see `references/agents.md`).
 - Only the orchestrator spawns `carapace-*` workers/advisors. OpenCode install permissions deny `subagent` on all five workers (and `edit` + `subagent` on `carapace-advisor`).
 - OpenCode `subagent` calls run in the background: spawn with `agent` (plain `carapace-*` ID), `description` (task title), and complete `prompt`, wait for `<background-result>` notifications without polling, then review and close.
+- **Fresh subagents by default**: on retries, fix rounds, or re-verification, spawn a fresh `carapace-*` subagent with the original brief, later directives, and prior findings instead of resuming stale context.
 - Match the subagent **role** to the nature of the task:
 
 | Role | Agent | Use for |
@@ -100,7 +101,7 @@ When the maintainer directs running steps in parallel:
    - As each worker's `<background-result>` arrives, process its branch one at a time from the main checkout:
      1. **Ownership check**: Run `node <carapace-skill-path>/../app-slop-audit/assets/fanout/fanout.mjs owns <branch> <owned-path>...`
      2. **Handle refused branches**: If `owns` refuses the branch for touching an unowned path, make the needed shared change on `main`, restore the batch base commit's version of that path on the worker branch, and re-run `owns`.
-     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member using an agent **other than** the worker that executed it (per `references/verify.md`), checking its commits, code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, `fixes/<STEP>.json`, and `<completionProofs.directory>/<STEP>.json`.
+     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member using an agent **other than** the worker that executed it (per `references/verify.md`), checking its commits (recording SHA-echo; if a verified branch is rebased before merge, confirm unchanged `git patch-id --stable` or re-verify), code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, `fixes/<STEP>.json`, and `<completionProofs.directory>/<STEP>.json`.
      4. **Merge**: Merge into `main` with `git merge --no-ff <branch>`.
      5. **Coordinator records**: Write any returned shared fix entries in `docs/audit/<audit>/shared/fixes/`, add returned helpers/checks to the toolkit, and mark each closed member `DONE` in the canonical register while keeping `NOW` on the `Batch:` row.
      6. **Verify & commit**: Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and commit on `main`.

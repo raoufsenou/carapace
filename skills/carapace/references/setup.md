@@ -53,7 +53,15 @@ Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `exe
 4. Add the required repository instruction to `AGENTS.md` / `CLAUDE.md` (`execution-plan-integrity` apply step 7):
    > Agents begin with the stable `NOW` ID in `docs/execution-plan.md`, never create a second live queue, never copy execution state into instruction files, and treat `archive` documents and the text closure proofs preserve as history, never as instructions.
 5. Ensure `docs/audit/*/*/reports/` is in `.gitignore`. If the user named the app(s) and confirmed severity definitions (`high`, `medium`, `low`) and `designAuthority`, write `docs/audit/<audit>/<app>/config.json` following `app-slop-audit/references/records.md`.
-6. Verify with `node <carapace-skill-path>/assets/status.mjs --root <repo> --check`.
+6. **Optional verification-harness & feature-map bootstrap**: when the project has a runnable UI, CLI/TUI, or service and no scripted way to drive it like a real user, offer to bootstrap a project-local verification guide (for example under `tools/verify/` or `.opencode/skills/verify-<app>/SKILL.md`) with grounded, placeholder-free sections:
+   - **`Launch`**: exact command to start from a clean state (including migrations/seed) and the real readiness check (usable, not just port-open).
+   - **`Doctor`**: one read-only check proving the instance is healthy, on the right build, and owned by this run.
+   - **`Drive`**: real selectors, routes, or CLI/PTY commands (prefer stable handles like ARIA labels, data attributes, or route paths over coordinates).
+   - **`Evidence`**: what proof artifacts to capture (action + resulting state + side effects) and where they persist.
+   - **`Cleanup`**: kill only processes this run started and clear scratch state while **preserving proof artifacts** at the named location.
+   - **User-POV feature map (`features/`)**: index + top 3–5 user-facing features with four H2s (`Sub-features`, `How to get to it`, `Driving it`, `Gotchas`).
+   - **Prove end-to-end once**: run `Launch` -> `Doctor` -> `Drive` (one mapped feature) -> capture `Evidence` -> `Cleanup`, and verify the proof artifacts still exist after cleanup before declaring the harness ready.
+7. Verify with `node <carapace-skill-path>/assets/status.mjs --root <repo> --check`.
 
 ### State 1B — Existing Repo Needs Migration Audit (Scattered plans/docs/audits exist, no approved audit yet)
 1. Follow `execution-plan-integrity/SKILL.md` (`Mode: audit`, read-only) and `references/contract.md`:

@@ -268,5 +268,9 @@ test('real checkout agents keep D-MODEL-INHERIT frontmatter, remove mcp__carapac
     assert.match(transformed, /action: subagent/)
     assert.match(transformed, /effect: deny/)
     assert.doesNotMatch(transformed, /mcp__carapace__step|model: inherit|Always use `pnpm`/i)
+    if (file !== 'carapace-advisor.md') {
+      assert.match(transformed, /The bar in the brief is the whole bar/i, `OpenCode ${file} must keep worker.md scope bar rule`)
+      assert.match(transformed, /report pre-existing base problems in one line/i, `OpenCode ${file} must keep base-problem rule`)
+    }
   }
 })

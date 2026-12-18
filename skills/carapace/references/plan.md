@@ -8,11 +8,15 @@ Use to draft, discuss, approve, or revise the plan for a ticket. Approving a pla
 
 **Never reopen a `DONE` ticket**: if `<ID>` is already `DONE` in `docs/execution-plan.md`, never reopen it or rewrite its closure proof. Create a new follow-up ticket in the canonical register pointing back to `<ID>`, and plan the new ticket instead.
 
-### 1. Research before drafting
+### 1. Research, `why` history, `architect` sketch, and craft selection
 
 Read the canonical task row, configured `roles.design` documents, decisions in force, accepted `app-slop-audit` findings and verdicts, explicit non-goals, and the current code interfaces the work will touch. Under delegation (`gate.inline === false`), you may spawn `carapace-advisor` for the read-only survey; under inline execution (`gate.inline === true`, the default), do the survey yourself with no subagent spawn.
 
-If a plan document already exists for `<ID>`, read its prior revision and `Discoveries` evidence before drafting the next revision.
+- **Git-history rationale (`why`)**: when the ticket touches existing constraints, regressions, or surprising design shapes, read `git log` / commits that introduced or changed them. Cite what the record says, explicitly mark your own inferences as `inferred`, and state what the record does not answer.
+- **Two-shape `architect` sketch**: whenever the ticket crosses a function, module, or schema boundary, sketch **two different shapes** (data types, signatures, ownership boundaries) and recommend the one where each state has one owner, each task has one way to do it, and callers need to know least.
+- **Candor (`No is an acceptable answer`)**: a recommendation is a judgment, not sycophancy. Push back, narrow scope, or recommend rejecting an idea when it does not earn its complexity.
+- **Craft playbook & reference selection**: identify which playbook in `references/craft-playbooks.md` matches the ticket (`bug-fix`, `feature`, `refactoring`, `perf/hillclimb`, `runtime/trace-forensics`, `visual-parity`, `figure-it-out`, or `prototype` for `spike-first: yes` forks). Load `references/principles.md` for architecture tradeoffs, `references/typescript-best-practices.md` for `.ts`/`.tsx` changes, and `references/technical-writing.md` for `DOCUMENTATION` tickets.
+- If a plan document already exists for `<ID>`, read its prior revision and `Discoveries` evidence before drafting the next revision.
 
 ### 2. Plan document contract
 
@@ -69,7 +73,7 @@ One paragraph stating the assertion and its `{ path, anchor }` source.
 None yet.
 ```
 
-**Mandatory decision rule**: every numbered decision (`D1`, `D2`, ...) must list its options with **exactly one** marked `(Recommended)` and a stated reason. "No clear winner" is never allowed — when two options are close, still pick one and state why it was a close call.
+**Mandatory decision rule**: every numbered decision (`D1`, `D2`, ...) must present decision-ready options with concrete tradeoffs, **exactly one** marked `(Recommended)`, and a stated reason (with claims backed by evidence or labeled `measured`, `inferred`, or `guess`). "No clear winner" is never allowed — when two options are close, still pick one and state why it was a close call.
 
 ### 3. Discussion vs. yolo approval
 

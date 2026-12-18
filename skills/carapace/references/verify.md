@@ -17,8 +17,8 @@ Run `status.mjs --root <repo> --json --prompt "verify <ID>"` first.
 
 ### 2. Independence rule
 
-- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Follow `D-MODEL-INHERIT` (omit `model` on all six standard `carapace-*` spawns) and inject `agents.packageManager` and `agents.extraRules`.
-  - **Opt-in multi-model review panel (`agents.panel.challengeModels`)**: when `agents.panel.enabled === true` in OpenCode `--delegate` mode, you may run read-only adversarial proof-only challenger seats via OpenCode `subagent` using the configured `agents.panel.challengeModels` references strictly for those read-only challenger seats. When `agents.panel.enabled === false`, fall back cleanly to the inherited session model.
+- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Use **fresh subagents by default** on retries and re-verification rounds (pass the original brief, later directives, and prior findings instead of resuming stale context). Follow `D-MODEL-INHERIT` (omit `model` on all six standard `carapace-*` spawns) and inject `agents.packageManager` and `agents.extraRules`.
+  - **Opt-in multi-model review panel (`agents.panel.challengeModels`)**: when `agents.panel.enabled === true` in OpenCode `--delegate` mode, you may run read-only adversarial proof-only challenger seats (`interrogate`) via OpenCode `subagent` using the configured `agents.panel.challengeModels` references strictly for those read-only challenger seats. When `agents.panel.enabled === false`, fall back cleanly to the inherited session model.
 - **Inline mode (`gate.inline === true`, default or `--inline`)**: spawn no agent (ignore `agents.panel.challengeModels` and run any adversarial self-check inline). Build the verification checklist **strictly from the plan document and the actual `git diff` / source files** — never from the execution summary — and explicitly state `self-verified (inline)` in the verification report.
 
 ### 3. Verification checklist
@@ -27,9 +27,20 @@ Check every item against the real code and diff:
 1. **Requirements**: verify every frozen `REQ-…` in the plan document using its planned verification method and run the falsification checks.
 2. **Planned files & deviations**: compare `git diff` against `## Expected files`. Flag any changed file that has neither a plan entry nor a dated `deviation` in `## Discoveries`.
 3. **Integration trace**: trace at least one real entry point through the implementation to its consumer or durable effect.
-4. **Result criteria**: when `## Result criteria` specifies measurable quality thresholds or sample inputs and expected outputs, run and measure them. A passing build is not enough if the result criteria fail.
-5. **Discoveries gate**: confirm every entry in `## Discoveries` has a valid class (`gap`, `deviation`, `amendment`, `follow-up`, `rethink`) and is resolved.
-6. **Audit fix records (when applicable)**: verify `docs/audit/<audit>/<app>/fixes/<ID>.json` with `check-records.mjs` and delete any temporary measurement scripts outside the committed toolkit.
+4. **Result criteria & `benchmark-checklist`**: when `## Result criteria` specifies measurable quality thresholds or sample inputs and expected outputs, run and measure them. Whenever `Result criteria` includes performance metrics (latency, throughput, memory, speedup, or regression), vet the baseline and post-fix numbers against all 7 `benchmark-checklist` questions in `references/craft-playbooks.md`. A passing build is not enough if the result criteria fail or remain `inconclusive`.
+5. **Proof-only adversarial challenge (`interrogate`) & 5-rung `blast-radius`**:
+   - **Proof-only `interrogate`** (also available standalone via `/carapace challenge <scope>`): try to break the change against its intent. **Only findings proven by an actual run** (failing test, repro script, or observed wrong output) survive; drop unproven style nitpicks and speculative risks. When delegated and `agents.panel.enabled === true`, fan out read-only challengers across `agents.panel.challengeModels` and re-run each reported command to confirm before keeping it.
+   - **5-rung `blast-radius` certainty ladder** (also available standalone via `/carapace what could this break`): identify **"the one fact it's safe because of"** beyond grep (downstream callers, wire/JSON contracts, teardown/microtasks, schema consumers) and prove it as far down the ladder as is cheap, targeting **rung 4+**:
+     1. Asserted in prose (worthless alone).
+     2. Cited exact `file:line` or dependency source.
+     3. Walked the failure path step-by-step showing it cannot trigger.
+     4. Ran a script or test calling the real code that fails loudly if the safety fact is false.
+     5. Reproduced end-to-end in the running app.
+     State which rung each key safety fact reached; mark anything below rung 4 as unproven when a cheap run was possible.
+6. **Comment & lint-suppression keep-list**: audit newly added comments and suppressions (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `"IMPORTANT / do not remove"`). Keep comments only when they match the strict keep-list: (a) legal/license header, (b) public API contract, (c) proven external/vendor gotcha you cannot change, or (d) issue/RFC link. Flag our-code workaround comments and correctness/safety suppressions as gaps to fix or encode in structure.
+7. **SHA-echo & `git patch-id` rebase survival**: record the verified `HEAD` SHA in your verification summary (SHA-echo). When a branch is rebased after verification without intent changes, compare `git diff <old-base>..<old-head> | git patch-id --stable` against `git diff <new-base>..<new-head> | git patch-id --stable`: identical patch-id confirms the diff survived rebase unchanged; any patch-id change requires fresh verification.
+8. **Discoveries gate**: confirm every entry in `## Discoveries` has a valid class (`gap`, `deviation`, `amendment`, `follow-up`, `rethink`) and is resolved.
+9. **Audit fix records (when applicable)**: verify `docs/audit/<audit>/<app>/fixes/<ID>.json` with `check-records.mjs` and delete any temporary measurement scripts outside the committed toolkit.
 
 ### 4. Handling gaps or rethink
 

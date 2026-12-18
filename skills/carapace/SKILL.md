@@ -66,11 +66,13 @@ When `$ARGUMENTS` is empty (or asks what to do next / asks for a prompt or fan-o
 3. **Stop** and wait for the user's plain-text choice. Never mutate files on a bare `/carapace` call.
 
 ### Form 2: `/carapace <prompt>` — Preflight Conflict Check -> Execute
-When `$ARGUMENTS` contains any instruction (natural language or an action such as `/carapace setup`, `/carapace migrate`, `/carapace audit`, `/carapace decide`, `/carapace plan <ID>`, `/carapace execute <ID>`, `/carapace verify <ID>`, bare `/carapace verify`, or `/carapace run <ID>`):
+When `$ARGUMENTS` contains any instruction (natural language or an action such as `/carapace help`, `/carapace setup`, `/carapace migrate`, `/carapace audit`, `/carapace decide`, `/carapace plan <ID>`, `/carapace execute <ID>`, `/carapace verify <ID>`, bare `/carapace verify`, or `/carapace run <ID>`):
 1. **Mode flags (`--yolo`, `--discuss`, `--inline`, `--delegate`)**: propagate any mode flag present in `$ARGUMENTS` into `status.mjs`. `status.mjs` strips mode flags from task text before evaluating `preflight` and resolves them as **flag > `.execution-plan-integrity.json` `workflow.*` > default**:
    - **Yolo (`gate.yolo`)**: **off (`false`) by default**. Turn on only via `--yolo` or `workflow.yolo: true`; force off over a configured `true` via `--discuss`. Last flag wins.
    - **Inline (`gate.inline`)**: **on (`true`) by default**. Turn delegation on via `--delegate` or `workflow.inline: false`; force inline over a configured `false` via `--inline`. Last flag wins.
 2. Check `action`, `ticketPlan`, `gate`, and `preflight` in the output of `status.mjs --root <repo> --json --prompt "<$ARGUMENTS>"`.
+   - **Read-only actions (`help`, `sharpen` / `reframe`, standalone `challenge` / `blast radius`, bare `verify`)** mutate no files and proceed without mutating preflight blocks.
+   - **Plain-English triggers**: `help [question]` -> `references/help.md`; `sharpen` / `reframe <idea>` -> `references/sharpen.md`; `challenge` / `blast radius` / `what could this break` -> `references/verify.md`; `pause` / `pause safely` -> uncommitted checkpoint in `references/execute.md`; `clean up worktrees` -> human-gated cleanup in `references/run.md`.
 3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
    - State the exact conflict from `preflight.conflicts` (including `lifecycle-migration-needed`, phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
@@ -109,20 +111,20 @@ These rules apply only when `gate.inline === false`; `gate.inline === true` (the
 
 The root playbook, its invariants, entry dispatch, and OpenCode rules always apply, including the `gate.inline` exception. Read the matching reference before starting a workflow:
 
-- `setup` / `migrate` -> `references/setup.md`
+- `help [question]` (sole new documented read-only help router -> one copy-ready `/carapace ...` prompt) -> `references/help.md`
+- `setup` / `migrate` (including optional project-local verification harness bootstrap) -> `references/setup.md`
 - `audit` (including reconcile and report steps) -> `references/audit.md`
 - `decide` -> `references/decide.md`
-- `plan <ID>` (ticket planning, decisions with `(Recommended)` + reason, assumptions, result criteria, and plan revisions) -> `references/plan.md`
-- `execute <ID>` (implementing against an approved plan, spike-first checks, deviations, and discovery classification) -> `references/execute.md`
-- `verify <ID>` (independent or inline-diff verification, `Discoveries` gate, closure proof, and marking `DONE`; bare `verify` stays the repo-wide check) -> `references/verify.md`
-- `run <ID>` (chained `plan -> execute -> verify`, or a maintainer-directed parallel batch) -> `references/run.md`
-- requirements-locking note (folded into `plan <ID>`) -> `references/requirements.md`
-- project type and opted-in capabilities -> `references/capabilities.md`
-- agent configuration, package manager, and extra worker rules -> `references/agents.md`
+- `plan <ID>` (decisions with `(Recommended)` + reason, `architect` sketch, `why` history, candor, craft selection, revisions) -> `references/plan.md`
+- `execute <ID>` (craft playbooks, spike-first `prototype`, `Attack the Premise`, deviations, uncommitted pause/pickup) -> `references/execute.md`
+- `verify <ID>` (proof-only `interrogate`, 5-rung `blast-radius`, `benchmark-checklist`, `patch-id`, `Discoveries` gate, closure proof; bare `verify` stays repo-wide check) -> `references/verify.md`
+- `run <ID>` (chained `plan -> execute -> verify`, parallel batch, safe worktree cleanup) -> `references/run.md`
+- On-demand craft & writing references: `references/craft-playbooks.md`, `references/principles.md`, `references/typescript-best-practices.md`, `references/technical-writing.md`, `references/sharpen.md`
+- Core contracts: `references/requirements.md`, `references/capabilities.md`, `references/agents.md`
 
 ## 5. Close & Next Step Suggestion
 
-Report concisely to the user:
+Write short, direct, unslopped replies (no filler, decorative emojis, or generic closers). Give every claim observed evidence or an explicit label (`measured`, `inferred`, or `guess`). Report concisely:
 1. Which register tasks/batches closed and their proof paths, what verification and checker commands ran and their observed output, the current `NOW` pointer (`<TASK-ID>`, `IDLE`, or `NONE`), and which `carapace-*` tiers ran (or `no subagents spawned (inline)` when `gate.inline === true`).
 2. **Fan-Out Status (always include when ordered tasks remain)**: State in one line whether the immediate next step(s) in the canonical register must run **sequentially** (naming the shared file overlap and which upcoming step ID opens the next parallel fan-out window) or are **fan-out ready now** (naming the disjoint step IDs that can be batched in `.worktree/` worktrees). Use `fanoutAnalysis.mode`: `parallel-ready` means `NOW` is itself in the parallel slice; `hybrid` means a shared `NOW` runs on main first; `after-now` means `NOW` is **not** in the parallel slice — say that `prerequisiteId` must close first and `parallelIds` are ready only afterwards.
 3. **Next Step**: End with the deterministic `Next → /carapace ...` recommendation from `status.mjs` matching the updated repository state. Print the two-line `status.mjs` footer only in a status/next-step answer, not on routine execution turns.

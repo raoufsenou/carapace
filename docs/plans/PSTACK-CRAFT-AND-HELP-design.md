@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Pstack Craft Playbooks, Principles, Verification Rigor, and `/carapace help`
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-18)
 Locked 2026-12-18
@@ -87,4 +87,4 @@ Update `agents/carapace-{fable,heavy,careful,medium,light}.md` with two concise 
 
 ## Discoveries
 
-None yet.
+- **2026-12-18 (`deviation`, recorded)**: Updated `scripts/install.test.mjs` (already listed in `## Verification plan` for `REQ-PCH-4`, though omitted from `## Expected files`) to assert both `worker.md` scope-bar rules survive OpenCode V2 agent transformation.

@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "taskId": "PSTACK-CRAFT-AND-HELP",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-PCH-1",
+      "statement": "Add read-only /carapace help [question] router without exploding commands",
+      "source": {
+        "path": "docs/plans/PSTACK-CRAFT-AND-HELP-design.md",
+        "anchor": "REQ-PCH-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "`help [question]` (sole new documented read-only help router -> one copy-ready `/carapace ...` prompt) -> `references/help.md`"
+        },
+        {
+          "path": "skills/carapace/references/help.md",
+          "symbol": "## Mode: Help (`/carapace help [question]`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PCH-2",
+      "statement": "Add task-shaped craft playbooks, curated principles, TS discipline, technical writing, and sharpen/reframe references",
+      "source": {
+        "path": "docs/plans/PSTACK-CRAFT-AND-HELP-design.md",
+        "anchor": "REQ-PCH-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/craft-playbooks.md",
+          "symbol": "### `benchmark-checklist` (7 vetting questions)"
+        },
+        {
+          "path": "skills/carapace/references/principles.md",
+          "symbol": "4. **Attack the Premise**"
+        },
+        {
+          "path": "skills/carapace/references/typescript-best-practices.md",
+          "symbol": "| **Discriminated unions** |"
+        },
+        {
+          "path": "skills/carapace/references/technical-writing.md",
+          "symbol": "## 1. Pick one Diátaxis mode per document"
+        },
+        {
+          "path": "skills/carapace/references/sharpen.md",
+          "symbol": "## Mode A: Sharpen (`/carapace sharpen <rough idea>`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PCH-3",
+      "statement": "Upgrade plan.md, execute.md, verify.md, run.md, setup.md, decide.md, and SKILL.md with ported craft mechanics",
+      "source": {
+        "path": "docs/plans/PSTACK-CRAFT-AND-HELP-design.md",
+        "anchor": "REQ-PCH-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "### 1. Research, `why` history, `architect` sketch, and craft selection"
+        },
+        {
+          "path": "skills/carapace/references/execute.md",
+          "symbol": "### 5. Uncommitted-safe pause and cold-start session pickup"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "5. **Proof-only adversarial challenge (`interrogate`) & 5-rung `blast-radius`**:"
+        },
+        {
+          "path": "skills/carapace/references/setup.md",
+          "symbol": "6. **Optional verification-harness & feature-map bootstrap**:"
+        },
+        {
+          "path": "skills/carapace/references/decide.md",
+          "symbol": "No is an acceptable answer"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PCH-4",
+      "statement": "Add worker.md scope-bar discipline to agents/carapace-*.md",
+      "source": {
+        "path": "docs/plans/PSTACK-CRAFT-AND-HELP-design.md",
+        "anchor": "REQ-PCH-4"
+      },
+      "evidence": [
+        {
+          "path": "agents/carapace-fable.md",
+          "symbol": "The bar in the brief is the whole bar"
+        },
+        {
+          "path": "agents/carapace-heavy.md",
+          "symbol": "The bar in the brief is the whole bar"
+        },
+        {
+          "path": "agents/carapace-careful.md",
+          "symbol": "The bar in the brief is the whole bar"
+        },
+        {
+          "path": "agents/carapace-medium.md",
+          "symbol": "The bar in the brief is the whole bar"
+        },
+        {
+          "path": "agents/carapace-light.md",
+          "symbol": "The bar in the brief is the whole bar"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references/help.md",
+    "skills/carapace/references/craft-playbooks.md",
+    "skills/carapace/references/principles.md",
+    "skills/carapace/references/typescript-best-practices.md",
+    "skills/carapace/references/technical-writing.md",
+    "skills/carapace/references/sharpen.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/execute.md",
+    "skills/carapace/references/verify.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/setup.md",
+    "skills/carapace/references/decide.md",
+    "agents/carapace-fable.md",
+    "agents/carapace-heavy.md",
+    "agents/carapace-careful.md",
+    "agents/carapace-medium.md",
+    "agents/carapace-light.md",
+    "skills/carapace/references.test.mjs",
+    "scripts/install.test.mjs",
+    "docs/plans/PSTACK-CRAFT-AND-HELP-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/PSTACK-CRAFT-AND-HELP.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/SKILL.md",
+      "implementation": "skills/carapace/references/help.md### Mode: Help (`/carapace help [question]`)",
+      "consumer": "skills/carapace/references.test.mjs#PSTACK-CRAFT-AND-HELP: /carapace help, craft playbooks, principles, TS/writing/sharpen, lifecycle upgrades, and worker scope bar"
+    },
+    {
+      "entryPoint": "scripts/install.mjs",
+      "implementation": "agents/carapace-careful.md#The bar in the brief is the whole bar",
+      "consumer": "scripts/install.test.mjs#OpenCode ${file} must keep worker.md scope bar rule"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "SKILL.md stays <= 160 lines, all new references resolve one level deep without forbidden non-OpenCode harness clutter, and all required craft/verification/help sections exist.",
+      "kind": "test",
+      "evidence": "skills/carapace/references.test.mjs verifies SKILL.md line budget (130 <= 160), one-level-deep resolution for all 16 references, and required sections across all new and updated playbooks.",
+      "result": "passed"
+    },
+    {
+      "assertion": "The worker.md scope-bar rules survive scripts/install.mjs OpenCode V2 agent transformation without breaking OPENCODE_BODY_REPLACEMENTS.",
+      "kind": "test",
+      "evidence": "scripts/install.test.mjs transforms all 6 real checkout agents into a temp OpenCode home and asserts both scope-bar rules survive in all 5 worker outputs.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No standalone slash commands beyond /carapace were added; no live install scripts were run against user home directories."
+  ],
+  "closedRow": "| 19 | `PSTACK-CRAFT-AND-HELP` | `IMPLEMENTATION` | `NOW` | Add read-only `/carapace help`, on-demand craft playbooks (`bug-fix`, `feature`, `refactoring`, `perf/hillclimb`, `runtime/trace-forensics`, `visual-parity`, `figure-it-out`, `prototype`), `principles.md`, `typescript-best-practices.md`, `technical-writing.md`, and `sharpen.md`; wire `architect`, `why`, candor, `Attack the Premise`, uncommitted pause/pickup, proof-only `interrogate` + 5-rung `blast-radius`, `benchmark-checklist`, `patch-id`, `setup` verification-harness bootstrap, and `worker.md` scope rules across Carapace playbooks and agents. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/PSTACK-CRAFT-AND-HELP-design.md` (`REQ-PCH-1`..`REQ-PCH-4`). |",
+  "notes": [
+    "Self-verified (inline): verified SKILL.md line count (130 <= 160), all 6 new references, all 6 upgraded phase playbooks, all 5 worker agent files, temp-dir OpenCode installer transformation, and full verify.mjs suite."
+  ]
+}

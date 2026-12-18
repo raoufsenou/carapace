@@ -17,14 +17,31 @@ const skill = readFileSync(join(here, 'SKILL.md'), 'utf8')
 
 test('every workflow reference in SKILL.md resolves one level deep', () => {
   const refs = [...skill.matchAll(/`references\/([\w.-]+\.md)`/g)].map((match) => match[1])
-  for (const expected of ['setup.md', 'audit.md', 'decide.md', 'plan.md', 'execute.md', 'verify.md', 'run.md', 'requirements.md', 'capabilities.md', 'agents.md']) {
+  for (const expected of [
+    'help.md',
+    'setup.md',
+    'audit.md',
+    'decide.md',
+    'plan.md',
+    'execute.md',
+    'verify.md',
+    'run.md',
+    'craft-playbooks.md',
+    'principles.md',
+    'typescript-best-practices.md',
+    'technical-writing.md',
+    'sharpen.md',
+    'requirements.md',
+    'capabilities.md',
+    'agents.md',
+  ]) {
     assert.ok(refs.includes(expected), `SKILL.md must point to references/${expected}`)
   }
   for (const ref of refs) {
     assert.equal(ref.includes('/'), false, `reference must be one level deep: ${ref}`)
     assert.equal(existsSync(join(here, 'references', ref)), true, `missing references/${ref}`)
   }
-  assert.ok(skill.split('\n').length < 500, 'SKILL.md must stay under 500 lines')
+  assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
 })
 
 test('SKILL.md and references are OpenCode-native: no Claude/Codex/Cursor/agy clutter, plain-text menus, and .worktree/ paths (REQ-OFC-3, REQ-OFC-4)', () => {
@@ -233,4 +250,99 @@ test('agents.md and verify.md document opt-in agents.panel.challengeModels while
   assert.match(verify, /--delegate/)
   assert.match(verify, /inherited session model/i)
   assert.match(verify, /D-MODEL-INHERIT/)
+})
+
+test('PSTACK-CRAFT-AND-HELP: /carapace help, craft playbooks, principles, TS/writing/sharpen, lifecycle upgrades, and worker scope bar (REQ-PCH-1..REQ-PCH-4)', () => {
+  const help = readFileSync(join(here, 'references/help.md'), 'utf8')
+  const craft = readFileSync(join(here, 'references/craft-playbooks.md'), 'utf8')
+  const principles = readFileSync(join(here, 'references/principles.md'), 'utf8')
+  const ts = readFileSync(join(here, 'references/typescript-best-practices.md'), 'utf8')
+  const writing = readFileSync(join(here, 'references/technical-writing.md'), 'utf8')
+  const sharpen = readFileSync(join(here, 'references/sharpen.md'), 'utf8')
+  const plan = readFileSync(join(here, 'references/plan.md'), 'utf8')
+  const execute = readFileSync(join(here, 'references/execute.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
+  const decide = readFileSync(join(here, 'references/decide.md'), 'utf8')
+
+  // REQ-PCH-1: read-only /carapace help
+  assert.match(skill, /\/carapace help/)
+  assert.match(skill, /references\/help\.md/)
+  assert.match(help, /strictly read-only/i)
+  assert.match(help, /status\.mjs --root <repo> --json/)
+  assert.match(help, /copy-ready/i)
+
+  // REQ-PCH-2: on-demand references
+  for (const heading of ['Bug fix', 'Feature', 'Refactoring', 'Perf issue & Hillclimb', 'benchmark-checklist', 'Runtime & Trace Forensics', 'Visual parity', 'Figure-it-out', 'Prototype']) {
+    assert.ok(craft.includes(heading), `craft-playbooks.md must cover ${heading}`)
+  }
+  assert.match(craft, /VERIFIED.*NOT VERIFIED.*INCONCLUSIVE/)
+  for (const principle of [
+    'Laziness Protocol',
+    'Foundational Thinking',
+    'Redesign from First Principles',
+    'Attack the Premise',
+    'Subtract Before You Add',
+    'Minimize Reader Load',
+    'Model the Domain',
+    'Boundary Discipline',
+    'Type System Discipline',
+    'Make Operations Idempotent',
+    'Migrate Callers Then Delete Legacy APIs',
+    'Fix Root Causes',
+    'Test Behavior Not Implementation',
+    'Encode Lessons in Structure',
+  ]) {
+    assert.ok(principles.includes(principle), `principles.md must include ${principle}`)
+  }
+  for (const token of ['Discriminated unions', 'branded types', 'Constructive modeling', '`unknown` over `any`', 'No unverified `as` casts', '`satisfies`', '`never` exhaustiveness', 'Boundary schema parsing', 'Schema-derived types']) {
+    assert.ok(ts.toLowerCase().includes(token.toLowerCase()), `typescript-best-practices.md must cover ${token}`)
+  }
+  for (const token of ['Diátaxis', 'Tutorial', 'How-to', 'Reference', 'Explanation', 'measured', 'inferred', 'guess']) {
+    assert.ok(writing.includes(token), `technical-writing.md must cover ${token}`)
+  }
+  assert.match(sharpen, /read-only/i)
+  assert.match(sharpen, /sharpen/i)
+  assert.match(sharpen, /reframe/i)
+
+  // REQ-PCH-3: lifecycle upgrades
+  assert.match(plan, /architect/i)
+  assert.match(plan, /`why`/)
+  assert.match(plan, /No is an acceptable answer/)
+  assert.match(plan, /craft-playbooks\.md/)
+
+  assert.match(execute, /Restate the goal/i)
+  assert.match(execute, /prototype/i)
+  assert.match(execute, /Attack the Premise/)
+  assert.match(execute, /Never auto-commit `wip:`/i)
+  assert.match(execute, /do not redo verified work/i)
+
+  assert.match(verify, /interrogate/)
+  assert.match(verify, /blast-radius/)
+  assert.match(verify, /the one fact it's safe because of/i)
+  assert.match(verify, /rung 4\+/)
+  assert.match(verify, /benchmark-checklist/)
+  assert.match(verify, /keep-list/i)
+  assert.match(verify, /git patch-id/)
+  assert.match(verify, /fresh subagents by default/i)
+
+  assert.match(run, /Fresh subagents by default/i)
+  assert.match(run, /git patch-id/)
+
+  for (const section of ['`Launch`', '`Doctor`', '`Drive`', '`Evidence`', '`Cleanup`', 'preserving proof artifacts']) {
+    assert.ok(setup.includes(section), `setup.md must document verification harness ${section}`)
+  }
+
+  assert.match(decide, /No is an acceptable answer/)
+  assert.match(decide, /measured.*inferred.*guess/)
+  assert.match(skill, /measured.*inferred.*guess/)
+  assert.match(skill, /unslopped/i)
+
+  // REQ-PCH-4: worker.md scope bar rules in all 5 worker definitions
+  for (const worker of ['carapace-fable.md', 'carapace-heavy.md', 'carapace-careful.md', 'carapace-medium.md', 'carapace-light.md']) {
+    const content = readFileSync(join(repoRoot, 'agents', worker), 'utf8')
+    assert.match(content, /The bar in the brief is the whole bar/i, `${worker} must include worker.md bar rule`)
+    assert.match(content, /report pre-existing base problems in one line/i, `${worker} must include base-problem rule`)
+  }
 })
