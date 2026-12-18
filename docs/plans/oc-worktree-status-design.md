@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Local-Only Worktree Audit, Safe Cleanup, and Help / Plain-English Routing in `status.mjs`
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-18)
 Locked 2026-12-18
@@ -75,4 +75,4 @@ Read-only actions (`help`, `sharpen`, `challenge`, bare `verify`) never raise mu
 
 ## Discoveries
 
-None yet.
+- **2026-12-18 (`deviation`, recorded)**: Added a contract test in `skills/carapace/references.test.mjs` alongside `skills/carapace/references/run.md` to assert that `worktreeAudit`, all four buckets, the no-`git fetch` rule, and explicit confirmation gating stay documented.

@@ -17,3 +17,6 @@ docs/audit/*/*/reports/
 
 # Local git worktrees
 .worktree/
+
+# Local reference resources
+resources/

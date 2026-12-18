@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "taskId": "OC-WORKTREE-AUDIT-STATUS",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-WAS-1",
+      "statement": "Local-only worktree auditor in skills/carapace/assets/git.mjs",
+      "source": {
+        "path": "docs/plans/oc-worktree-status-design.md",
+        "anchor": "REQ-WAS-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/git.mjs",
+          "symbol": "function auditWorktrees(root, gitState, rows = []) {"
+        },
+        {
+          "path": "skills/carapace/assets/git.mjs",
+          "symbol": "['merge-base', '--is-ancestor', targetRef, 'HEAD']"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-WAS-2",
+      "statement": "Surface stale worktree cleanup and paused checkpoints in status.mjs & bare /carapace menu",
+      "source": {
+        "path": "docs/plans/oc-worktree-status-design.md",
+        "anchor": "REQ-WAS-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "worktreeAudit: auditWorktrees(root, rawGitState, parsed.rows)"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "function appendStaleWorktreeOption(result, gitState) {"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "### 4C. Safe Human-Gated Worktree Cleanup (`/carapace clean up worktrees`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-WAS-3",
+      "statement": "Deterministic action routing for help and plain-English triggers in prompt.mjs",
+      "source": {
+        "path": "docs/plans/oc-worktree-status-design.md",
+        "anchor": "REQ-WAS-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "return { kind: 'help', taskId: null }"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "action.kind === 'help' || action.kind === 'sharpen' || action.kind === 'challenge' || isVerifyOnly"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-WAS-4",
+      "statement": "Full temp-repo unit tests and root verification pass",
+      "source": {
+        "path": "docs/plans/oc-worktree-status-design.md",
+        "anchor": "REQ-WAS-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "local-only worktree audit classifies all 4 buckets, surfaces stale cleanup option, and routes help/cleanup/pause/sharpen/challenge with read-only exemptions (REQ-WAS-1..REQ-WAS-4)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/carapace/assets/git.mjs",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references.test.mjs",
+    "docs/plans/oc-worktree-status-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/OC-WORKTREE-AUDIT-STATUS.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/assets/status.mjs --json",
+      "implementation": "skills/carapace/assets/git.mjs#function auditWorktrees(root, gitState, rows = []) {",
+      "consumer": "skills/carapace/assets/core.mjs#worktreeAudit: auditWorktrees(root, rawGitState, parsed.rows)"
+    },
+    {
+      "entryPoint": "skills/carapace/assets/status.mjs --prompt",
+      "implementation": "skills/carapace/assets/prompt.mjs#export function parsePromptAction(rawPrompt, status = {}) {",
+      "consumer": "skills/carapace/assets/status.test.mjs#local-only worktree audit classifies all 4 buckets"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "git.mjs classifies active-batch, safe-to-prune, review-wip, and review-unmerged (including detached HEADs) against real temp git repos with no remote and never calls git fetch/pull/push, while status inspection never auto-deletes worktrees.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs asserts git.mjs source contains no fetch/pull/push calls, tests all 5 linked worktree cases in a no-remote temp git repo, and confirms merged worktree remains on disk after status inspection.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Read-only routes (help, sharpen, challenge, bare verify) return preflight.hasConflict === false even when NOW is active with an uncommitted capability change, while mutating runs still conflict.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs runs all read-only and cleanup/pause prompts against a dirty-config active-NOW repo and confirms read-only exemptions plus mutating uncommitted-capability-change enforcement.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No automatic deletion of worktrees, branches, simulators, or caches; no git fetch, gh pr list, or live harness installs were run."
+  ],
+  "closedRow": "| 21 | `OC-WORKTREE-AUDIT-STATUS` | `IMPLEMENTATION` | `NOW` | Implement zero-dependency, local-only (no `git fetch`) worktree audit in `skills/carapace/assets/git.mjs`, wire `gitState.worktreeAudit` and stale-worktree menu surfacing into `core.mjs`/`prompt.mjs`, and add deterministic routing + read-only conflict exemptions for `help`, `cleanup`, `pause`, `sharpen`, and `challenge` with temp-repo tests. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/oc-worktree-status-design.md` (`REQ-WAS-1`..`REQ-WAS-4`). |",
+  "notes": [
+    "Self-verified (inline): spike-first temp git repo verified local git merge-base --is-ancestor without any remote, all 4 worktree buckets + detached HEAD + routing/read-only exemptions tested, and full verify.mjs suite passed."
+  ]
+}

@@ -43,7 +43,7 @@ Canonical execution register for the `carapace` plugin.
 
 <!-- execution-register:start -->
 
-`NOW`: `OC-WORKTREE-AUDIT-STATUS`
+`NOW`: `NONE`
 
 | Order | ID | Kind | State | Work and completion boundary | Source or evidence |
 | ---: | --- | --- | --- | --- | --- |
@@ -67,6 +67,6 @@ Canonical execution register for the `carapace` plugin.
 | 18 | `OC-PANEL-CONFIG` | `IMPLEMENTATION` | `DONE` | Added optional `agents.panel.challengeModels` (`providerID/modelID[#variant]`) with strict JSON Schema/`check-execution-plan.mjs`/`artifact.mjs` parity, `resolveAgents` + `status.mjs --json` fallback vs `--check` exposure, zero `uncommitted-capability-change` conflict, and OpenCode `--delegate` opt-in panel docs in `agents.md`/`verify.md` while keeping `D-MODEL-INHERIT` strict across all six standard `carapace-*` tiers. | Completed 2026-12-18; `docs/execution-proofs/OC-PANEL-CONFIG.json`. |
 | 19 | `PSTACK-CRAFT-AND-HELP` | `IMPLEMENTATION` | `DONE` | Added read-only `/carapace help` (`references/help.md`), on-demand craft playbooks (`craft-playbooks.md`, `principles.md`, `typescript-best-practices.md`, `technical-writing.md`, `sharpen.md`), lifecycle upgrades (`plan`, `execute`, `verify`, `run`, `setup`, `decide`, `SKILL.md` at 130 lines), and `worker.md` scope-bar rules across all 5 worker definitions with reference and temp-dir installer tests. | Completed 2026-12-18; `docs/execution-proofs/PSTACK-CRAFT-AND-HELP.json`. |
 | 20 | `PSTACK-APP-SLOP-AUDIT` | `IMPLEMENTATION` | `DONE` | Upgraded `skills/app-slop-audit/references/{non-ui,ui,fixing}.md` with TS/boundary discipline, comment/suppression keep-list, 4-level enforcement hierarchy, behavior-vs-implementation test checks, perf/forensics, proof-only 5-rung blast-radius, unslopped UI copy tells, visual parity baselines, user-POV feature-map coverage, characterization pins, one-wave legacy API deletion, `Attack the Premise`, `worker.md` bar, `git patch-id`, and `.worktree/` paths while preserving zero-browser `non-ui` capture and all `app-slop-audit` checker/fanout invariants. | Completed 2026-12-18; `docs/execution-proofs/PSTACK-APP-SLOP-AUDIT.json`. |
-| 21 | `OC-WORKTREE-AUDIT-STATUS` | `IMPLEMENTATION` | `NOW` | Implement zero-dependency, local-only (no `git fetch`) worktree audit in `skills/carapace/assets/git.mjs`, wire `gitState.worktreeAudit` and stale-worktree menu surfacing into `core.mjs`/`prompt.mjs`, and add deterministic routing + read-only conflict exemptions for `help`, `cleanup`, `pause`, `sharpen`, and `challenge` with temp-repo tests. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/oc-worktree-status-design.md` (`REQ-WAS-1`..`REQ-WAS-4`). |
+| 21 | `OC-WORKTREE-AUDIT-STATUS` | `IMPLEMENTATION` | `DONE` | Implemented zero-dependency local-only `auditWorktrees()` in `skills/carapace/assets/git.mjs` (4 buckets: `active-batch`, `safe-to-prune`, `review-wip`, `review-unmerged`, no `git fetch`), wired `gitState.worktreeAudit` and human-gated stale-worktree menu surfacing into `core.mjs`/`prompt.mjs`/`references/run.md`, and added deterministic routing + read-only conflict exemptions for `help`, `cleanup`, `pause`, `sharpen`, and `challenge` with real temp-git-repo tests. | Completed 2026-12-18; `docs/execution-proofs/OC-WORKTREE-AUDIT-STATUS.json`. |
 
 <!-- execution-register:end -->

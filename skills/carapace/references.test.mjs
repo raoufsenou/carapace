@@ -403,3 +403,10 @@ test('PSTACK-APP-SLOP-AUDIT: upgraded non-ui.md, ui.md, and fixing.md preserve z
   }
   assert.equal(fixing.includes('../<project>-<audit>-apply/<app>'), false, 'fixing.md must replace old ../<project>-<audit>-apply path')
 })
+
+test('OC-WORKTREE-AUDIT-STATUS: run.md documents local-only worktreeAudit buckets and human-gated cleanup (REQ-WAS-2)', () => {
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  for (const token of ['worktreeAudit', 'active-batch', 'safe-to-prune', 'review-wip', 'review-unmerged', 'never run `git fetch`', 'explicit confirmation']) {
+    assert.ok(run.toLowerCase().includes(token.toLowerCase()), `run.md must document ${token}`)
+  }
+})

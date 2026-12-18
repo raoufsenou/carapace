@@ -56,7 +56,9 @@ function readGitState(root) {
     for (const line of wtRun.stdout.split(/\r?\n/)) {
       if (line.startsWith('worktree ')) {
         if (current) worktrees.push(current)
-        current = { path: line.slice('worktree '.length).trim(), branch: null }
+        current = { path: line.slice('worktree '.length).trim(), branch: null, head: null }
+      } else if (line.startsWith('HEAD ') && current) {
+        current.head = line.slice('HEAD '.length).trim() || null
       } else if (line.startsWith('branch ') && current) {
         current.branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '')
       }
@@ -64,6 +66,116 @@ function readGitState(root) {
     if (current) worktrees.push(current)
   }
   return { isGitRepo: true, outerGitRoot: null, headCommit, dirtyFiles, worktrees }
+}
+
+function canonicalPath(value) {
+  try {
+    return realpathSync(value)
+  } catch {
+    return resolve(value)
+  }
+}
+
+function extractActiveBatchTargets(root, rows = []) {
+  const branches = new Set()
+  const paths = new Set()
+  for (const row of rows) {
+    if (!row || row.state === 'DONE' || typeof row.work !== 'string') continue
+    if (!/^Batch:\s+/i.test(row.work)) continue
+    for (const match of row.work.matchAll(/\bbranch\s+`?([^\s`,;]+)`?/gi)) {
+      if (match[1]) branches.add(match[1].replace(/^refs\/heads\//, ''))
+    }
+    for (const match of row.work.matchAll(/\bworktree\s+`?([^\s`,;]+)`?/gi)) {
+      if (match[1]) paths.add(canonicalPath(resolve(root, match[1])))
+    }
+  }
+  return { branches, paths }
+}
+
+function emptyWorktreeAudit() {
+  return {
+    totalLinked: 0,
+    staleCount: 0,
+    counts: {
+      'active-batch': 0,
+      'safe-to-prune': 0,
+      'review-wip': 0,
+      'review-unmerged': 0,
+    },
+    worktrees: [],
+  }
+}
+
+// Local-only worktree auditor (never runs git fetch, git pull, or git push).
+function auditWorktrees(root, gitState, rows = []) {
+  const base = emptyWorktreeAudit()
+  if (!gitState?.isGitRepo || !Array.isArray(gitState.worktrees) || gitState.worktrees.length <= 1) {
+    return base
+  }
+  const activeTargets = extractActiveBatchTargets(root, rows)
+  const linked = gitState.worktrees.slice(1)
+  const items = []
+  for (const wt of linked) {
+    const wtPath = wt.path
+    const wtCanonical = canonicalPath(wtPath)
+    const branch = wt.branch ?? null
+    const head = wt.head ?? null
+    const inActiveBatch =
+      (branch !== null && activeTargets.branches.has(branch)) || activeTargets.paths.has(wtCanonical)
+
+    let trackedDirtyCount = 0
+    let untrackedCount = 0
+    if (existsSync(wtPath)) {
+      const statusRun = spawnSync('git', ['status', '--porcelain'], {
+        cwd: wtPath,
+        encoding: 'utf8',
+        timeout: 2000,
+      })
+      if (statusRun.status === 0) {
+        for (const rawLine of statusRun.stdout.split(/\r?\n/)) {
+          if (rawLine.length < 2) continue
+          const code = rawLine.slice(0, 2)
+          if (code === '??') untrackedCount += 1
+          else if (code !== '!!') trackedDirtyCount += 1
+        }
+      }
+    }
+
+    let merged = false
+    const targetRef = branch ? `refs/heads/${branch}` : head
+    if (targetRef && gitState.headCommit) {
+      const ancestorRun = spawnSync('git', ['merge-base', '--is-ancestor', targetRef, 'HEAD'], {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 2000,
+      })
+      merged = ancestorRun.status === 0
+    }
+
+    let bucket
+    if (inActiveBatch) bucket = 'active-batch'
+    else if (trackedDirtyCount > 0) bucket = 'review-wip'
+    else if (!merged) bucket = 'review-unmerged'
+    else bucket = 'safe-to-prune'
+
+    base.counts[bucket] += 1
+    if (bucket !== 'active-batch') base.staleCount += 1
+    items.push({
+      path: wtPath,
+      branch,
+      head,
+      inActiveBatch,
+      merged,
+      trackedDirtyCount,
+      untrackedCount,
+      bucket,
+    })
+  }
+  return {
+    ...base,
+    totalLinked: items.length,
+    worktrees: items,
+  }
 }
 
 function detectUncommittedCapabilityChange(root, relConfig, currentConfig, gitState) {
@@ -133,4 +245,4 @@ function detectUncommittedCapabilityChange(root, relConfig, currentConfig, gitSt
   }
 }
 
-export { readGitState, detectUncommittedCapabilityChange }
+export { readGitState, detectUncommittedCapabilityChange, auditWorktrees }

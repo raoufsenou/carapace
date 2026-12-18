@@ -1,6 +1,32 @@
 import { CANONICAL_PLAN_PATH } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
 
+function appendStaleWorktreeOption(result, gitState) {
+  const audit = gitState?.worktreeAudit
+  if (!audit || audit.staleCount <= 0) return result
+  const parts = []
+  if (audit.counts['safe-to-prune'] > 0) parts.push(`${audit.counts['safe-to-prune']} safe-to-prune`)
+  if (audit.counts['review-wip'] > 0) parts.push(`${audit.counts['review-wip']} review-wip`)
+  if (audit.counts['review-unmerged'] > 0) parts.push(`${audit.counts['review-unmerged']} review-unmerged`)
+  const summary = parts.length > 0 ? ` (${parts.join(', ')})` : ''
+  return {
+    ...result,
+    options: [
+      ...(result.options ?? []),
+      {
+        id: 'cleanup-worktrees',
+        label: `Clean up stale worktrees${summary}`,
+        recommended: false,
+        command: '/carapace clean up worktrees',
+      },
+    ],
+  }
+}
+
 function buildStageAndOptions(status) {
+  return appendStaleWorktreeOption(buildStageAndOptionsCore(status), status.gitState)
+}
+
+function buildStageAndOptionsCore(status) {
   const {
     initialized,
     legacyCanonical,
@@ -564,6 +590,21 @@ export function parsePromptAction(rawPrompt, status = {}) {
   const matchedId = extractFirstTaskIdFromCommand(cleanCommand, status)
   const fallbackNow = hasRunnableNow(status?.now) ? status.now : null
 
+  if (/^help\b/i.test(cleanCommand)) {
+    return { kind: 'help', taskId: null }
+  }
+  if (/^(?:(?:clean\s*up|prune)\s+(?:stale\s+)?worktrees?|worktree\s+cleanup)\b/i.test(cleanCommand)) {
+    return { kind: 'cleanup', taskId: null }
+  }
+  if (/^pause\b/i.test(cleanCommand)) {
+    return { kind: 'pause', taskId: matchedId ?? fallbackNow }
+  }
+  if (/^(?:sharpen|reframe)\b/i.test(cleanCommand)) {
+    return { kind: 'sharpen', taskId: matchedId }
+  }
+  if (/^(?:challenge|interrogate|blast[\s-]+radius|what\s+could\s+this\s+break)\b/i.test(cleanCommand)) {
+    return { kind: 'challenge', taskId: matchedId }
+  }
   if (/^(?:plan|lock\b.*\brequirements?)\b/i.test(cleanCommand)) {
     return { kind: 'plan', taskId: matchedId }
   }
@@ -608,7 +649,9 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   const isVerifyOnly =
     action.kind === 'verify-repo' &&
     !/\b(?:run|execute|apply|fix|implement|build|add|refactor|create|update|change|remove|delete)\b/i.test(cleanCommand)
-  if (isVerifyOnly) return { hasConflict: false, conflicts: [], warnings: [] }
+  const isReadOnlyAction =
+    action.kind === 'help' || action.kind === 'sharpen' || action.kind === 'challenge' || isVerifyOnly
+  if (isReadOnlyAction) return { hasConflict: false, conflicts: [], warnings: [] }
 
   const activeNow = Boolean(status.initialized) && hasRunnableNow(status.now)
   if (activeNow && status.capabilities?.uncommittedChange?.changed === true) {
@@ -668,7 +711,11 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     ) {
       needed.push('uiAudit', 'nonUiAudit')
     }
-    if (PARALLEL_KEYWORDS_RE.test(cleanCommand) && capabilities.fanoutWorktrees?.enabled === false) {
+    if (
+      action.kind !== 'cleanup' &&
+      PARALLEL_KEYWORDS_RE.test(cleanCommand) &&
+      capabilities.fanoutWorktrees?.enabled === false
+    ) {
       needed.push('fanoutWorktrees')
     }
     if (DEV_SERVER_KEYWORDS_RE.test(cleanCommand) && capabilities.devServer?.enabled === false) {
@@ -966,7 +1013,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     })
   }
 
-  const asksParallel = PARALLEL_KEYWORDS_RE.test(cleanCommand)
+  const asksParallel = action.kind !== 'cleanup' && PARALLEL_KEYWORDS_RE.test(cleanCommand)
   if (asksParallel && status.fanoutAnalysis?.mode === 'hybrid') {
     conflicts.push({
       kind: 'shared-prerequisite-before-fanout',
@@ -1234,6 +1281,8 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   }
 
   const isLifecycleCommand =
+    action.kind === 'cleanup' ||
+    action.kind === 'pause' ||
     /^(?:run|execute|setup|init|initialize|migrate|audit|re-?audit|reconcile|decide|verdicts?|verify|check|status|advise|next|prompt|plan|report|yolo|lock|requirements|preempt|promote|proceed\s+without|apply\s+accepted\s+findings)\b/i.test(
       cleanCommand,
     )
@@ -1267,6 +1316,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
 export function optionCapability(command) {
   if (typeof command !== 'string') return null
+  if (/\b(?:(?:clean\s*up|prune)\s+(?:stale\s+)?worktrees?|worktree\s+cleanup)\b/i.test(command)) return null
   if (AUDIT_KEYWORDS_RE.test(command) && UI_AUDIT_SCOPE_RE.test(command)) return 'uiAudit'
   if (AUDIT_KEYWORDS_RE.test(command) && NON_UI_AUDIT_SCOPE_RE.test(command)) return 'nonUiAudit'
   if (PARALLEL_KEYWORDS_RE.test(command)) return 'fanoutWorktrees'

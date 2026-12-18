@@ -112,3 +112,13 @@ When the maintainer directs running steps in parallel:
    - Write the batch's closing proof `<completionProofs.directory>/<BATCH-ID>.json` (`taskKind: "VALIDATION"`, `outcome: "VALIDATED"`), preserving the batch row in `closedRow` and every member's `DONE` summary row in `members`.
    - In the same pass in `docs/execution-plan.md`: remove the member rows, reduce the batch row to a one-line `DONE` summary (`Completed YYYY-MM-DD; <proof-path>.`), renumber subsequent rows, and advance `NOW`.
    - Run `check-execution-plan.mjs --root <repo>` and (when closing an audit apply round) `check-records.mjs <audit> --complete`, then commit if authorized.
+
+### 4C. Safe Human-Gated Worktree Cleanup (`/carapace clean up worktrees`)
+
+When `status.mjs --json` reports `gitState.worktreeAudit.staleCount > 0` (or the user asks to clean up/prune worktrees):
+1. **Local-only inspection**: rely on `gitState.worktreeAudit` from `status.mjs --json` (never run `git fetch`, `git pull`, or `git push`). Every linked worktree is classified into one of four buckets:
+   - `active-batch` — referenced by an active `Batch:` row; **never remove** during cleanup.
+   - `safe-to-prune` — clean tracked tree (`trackedDirtyCount === 0`) and locally merged into `HEAD` (`merged === true`).
+   - `review-wip` — has uncommitted tracked edits (`trackedDirtyCount > 0`); inspect before any removal.
+   - `review-unmerged` — has unmerged local commits (including detached HEADs not yet in `HEAD`); inspect or merge before removing.
+2. **Human confirmation gate**: present the bucketed table (`path`, `branch`, `merged`, `trackedDirtyCount`, `untrackedCount`, `bucket`) in plain text with numbered options (`1. Remove only safe-to-prune worktrees ... (Recommended)`) and **stop for explicit confirmation** before running `git worktree remove` or `git branch -d`. Never delete worktrees, branches, or caches automatically.

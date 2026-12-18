@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, test } from 'node:test'
@@ -3460,4 +3460,205 @@ test('lifecycle migration detects unmigrated repos, blocks pre-migration runs, a
   assert.equal(afterMigrate.nextPrompt, '/carapace plan MIG-2')
   // Still stops at plan in discuss mode until approved!
   assert.deepEqual(afterMigrate.preflight.conflicts.map((c) => c.kind), ['requirements-not-locked'])
+})
+
+test('local-only worktree audit classifies all 4 buckets, surfaces stale cleanup option, and routes help/cleanup/pause/sharpen/challenge with read-only exemptions (REQ-WAS-1..REQ-WAS-4)', () => {
+  // Static guard: git.mjs must never invoke git fetch, pull, or push
+  const gitSource = readFileSync(new URL('./git.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(gitSource, /['"](?:fetch|pull|push)['"]/, 'git.mjs must stay 100% local-only (no fetch/pull/push)')
+
+  const root = tempRepo()
+  const git = (cwd, ...args) => {
+    const run = spawnSync('git', args, { cwd, encoding: 'utf8' })
+    assert.equal(run.status, 0, `git ${args.join(' ')} failed in ${cwd}: ${run.stderr}`)
+    return run.stdout
+  }
+
+  write(root, '.gitignore', '.worktree/\n')
+  write(root, 'README.md', 'baseline\n')
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      profile: 'backend',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*plan*.md'],
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+    }),
+  )
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '<!-- execution-register:start -->',
+      '`NOW`: `WAS-BATCH`',
+      '',
+      '| Order | ID | Kind | State | Work and completion boundary | Source or evidence |',
+      '| --- | --- | --- | --- | --- | --- |',
+      '| 1 | `WAS-BATCH` | `VALIDATION` | `NOW` | Batch: from `HEAD`; active applies `WAS-A` on branch `batch/active` in worktree `.worktree/active`, owning `src/a.js`. | Test batch |',
+      '| 2 | `WAS-A` | `IMPLEMENTATION` | `QUEUED` | Active slice (`src/a.js`). | Authority |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  mkdirSync(join(root, 'docs/execution-proofs'), { recursive: true })
+
+  // No remote configured: proves local-only merge detection works with zero network
+  git(root, 'init', '-b', 'main')
+  git(root, 'config', 'user.name', 'Carapace Test')
+  git(root, 'config', 'user.email', 'test@carapace.local')
+  git(root, 'config', 'commit.gpgsign', 'false')
+  git(root, 'config', 'core.hooksPath', '/dev/null')
+  git(root, 'add', '.')
+  git(root, 'commit', '-m', 'init')
+
+  // 1. Active batch worktree (.worktree/active on branch batch/active)
+  const activeWt = join(root, '.worktree', 'active')
+  git(root, 'worktree', 'add', '-b', 'batch/active', activeWt, 'HEAD')
+
+  // When only active-batch worktree exists: staleCount === 0, no stale cleanup option in menu
+  const onlyActive = readCarapaceStatus({ root })
+  assert.equal(onlyActive.gitState.worktreeAudit.totalLinked, 1)
+  assert.equal(onlyActive.gitState.worktreeAudit.staleCount, 0)
+  assert.equal(onlyActive.gitState.worktreeAudit.counts['active-batch'], 1)
+  assert.equal(onlyActive.gitState.worktreeAudit.worktrees[0].inActiveBatch, true)
+  assert.equal(onlyActive.gitState.worktreeAudit.worktrees[0].bucket, 'active-batch')
+  assert.equal(onlyActive.options.some((opt) => opt.id === 'cleanup-worktrees'), false)
+
+  // 2. Clean merged worktree (.worktree/merged) -> safe-to-prune (even with untracked scratch file reported)
+  const mergedWt = join(root, '.worktree', 'merged')
+  git(root, 'worktree', 'add', '-b', 'feat/merged', mergedWt, 'HEAD')
+  write(mergedWt, 'merged.txt', 'done\n')
+  git(mergedWt, 'add', 'merged.txt')
+  git(mergedWt, 'commit', '-m', 'merged work')
+  git(root, 'merge', '--no-ff', 'feat/merged', '-m', 'merge feat/merged')
+  write(mergedWt, 'scratch.tmp', 'scratch note\n')
+
+  // 3. Dirty tracked worktree (.worktree/wip) -> review-wip
+  const wipWt = join(root, '.worktree', 'wip')
+  git(root, 'worktree', 'add', '-b', 'feat/wip', wipWt, 'HEAD')
+  write(wipWt, 'README.md', 'dirty tracked edit\n')
+
+  // 4. Unmerged clean worktree (.worktree/unmerged) -> review-unmerged
+  const unmergedWt = join(root, '.worktree', 'unmerged')
+  git(root, 'worktree', 'add', '-b', 'feat/unmerged', unmergedWt, 'HEAD')
+  write(unmergedWt, 'unmerged.txt', 'ahead of main\n')
+  git(unmergedWt, 'add', 'unmerged.txt')
+  git(unmergedWt, 'commit', '-m', 'unmerged commit')
+
+  // 5. Detached HEAD worktree with an unmerged commit -> conservatively review-unmerged
+  const detachedWt = join(root, '.worktree', 'detached')
+  git(root, 'worktree', 'add', '--detach', detachedWt, 'HEAD')
+  write(detachedWt, 'detached.txt', 'detached commit\n')
+  git(detachedWt, 'add', 'detached.txt')
+  git(detachedWt, 'commit', '-m', 'detached work')
+
+  const audited = readCarapaceStatus({ root })
+  const wa = audited.gitState.worktreeAudit
+  assert.equal(wa.totalLinked, 5)
+  assert.equal(wa.staleCount, 4)
+  assert.deepEqual(wa.counts, {
+    'active-batch': 1,
+    'safe-to-prune': 1,
+    'review-wip': 1,
+    'review-unmerged': 2,
+  })
+
+  const byBranchOrName = (name) => wa.worktrees.find((w) => w.path.endsWith(`/${name}`) || w.path.endsWith(`\\${name}`))
+  const activeEntry = byBranchOrName('active')
+  assert.equal(activeEntry.branch, 'batch/active')
+  assert.equal(activeEntry.inActiveBatch, true)
+  assert.equal(activeEntry.bucket, 'active-batch')
+
+  const mergedEntry = byBranchOrName('merged')
+  assert.equal(mergedEntry.branch, 'feat/merged')
+  assert.equal(mergedEntry.inActiveBatch, false)
+  assert.equal(mergedEntry.merged, true)
+  assert.equal(mergedEntry.trackedDirtyCount, 0)
+  assert.equal(mergedEntry.untrackedCount, 1)
+  assert.equal(mergedEntry.bucket, 'safe-to-prune')
+
+  const wipEntry = byBranchOrName('wip')
+  assert.equal(wipEntry.branch, 'feat/wip')
+  assert.equal(wipEntry.trackedDirtyCount, 1)
+  assert.equal(wipEntry.bucket, 'review-wip')
+
+  const unmergedEntry = byBranchOrName('unmerged')
+  assert.equal(unmergedEntry.branch, 'feat/unmerged')
+  assert.equal(unmergedEntry.merged, false)
+  assert.equal(unmergedEntry.trackedDirtyCount, 0)
+  assert.equal(unmergedEntry.bucket, 'review-unmerged')
+
+  const detachedEntry = byBranchOrName('detached')
+  assert.equal(detachedEntry.branch, null)
+  assert.equal(detachedEntry.merged, false)
+  assert.equal(detachedEntry.bucket, 'review-unmerged')
+
+  // REQ-WAS-2: stale worktrees surface human-gated cleanup option without auto-deleting any worktree
+  const cleanupOpt = audited.options.find((opt) => opt.id === 'cleanup-worktrees')
+  assert.ok(cleanupOpt, 'menu must surface Clean up stale worktrees when staleCount > 0')
+  assert.equal(cleanupOpt.recommended, false)
+  assert.equal(cleanupOpt.command, '/carapace clean up worktrees')
+  assert.match(cleanupOpt.label, /Clean up stale worktrees/)
+  assert.equal(existsSync(mergedWt), true, 'status inspection must never auto-delete worktrees')
+
+  // REQ-WAS-3: deterministic routing + read-only conflict exemptions even with active NOW & uncommitted capability change
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      profile: 'docs-only',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*plan*.md'],
+      roles: { design: ['docs/**/*design*.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+    }),
+  )
+
+  for (const [promptText, expectedKind] of [
+    ['/carapace help', 'help'],
+    ['/carapace help how do I audit performance?', 'help'],
+    ['/carapace sharpen make search faster', 'sharpen'],
+    ['/carapace reframe our caching layer', 'sharpen'],
+    ['/carapace challenge this diff', 'challenge'],
+    ['/carapace blast radius of config changes', 'challenge'],
+    ['/carapace what could this break in status.mjs', 'challenge'],
+    ['/carapace verify', 'verify-repo'],
+  ]) {
+    const res = readCarapaceStatus({ root, prompt: promptText })
+    assert.equal(res.action.kind, expectedKind, `expected ${expectedKind} for ${promptText}`)
+    assert.equal(res.preflight.hasConflict, false, `read-only ${promptText} must not raise preflight conflicts`)
+    assert.deepEqual(res.preflight.conflicts, [])
+  }
+
+  // Cleanup & pause routing (even when fanoutWorktrees is disabled via docs-only, cleanup must not raise parallel/capability conflict)
+  for (const cleanupPrompt of ['/carapace clean up worktrees', '/carapace prune worktrees', '/carapace worktree cleanup']) {
+    const res = readCarapaceStatus({ root, prompt: cleanupPrompt })
+    assert.equal(res.action.kind, 'cleanup', `expected cleanup for ${cleanupPrompt}`)
+    assert.equal(
+      res.preflight.conflicts.some((c) => c.kind === 'capability-disabled' || c.kind === 'parallel-not-ready' || c.kind === 'active-now-task'),
+      false,
+      `${cleanupPrompt} must not raise capability-disabled, parallel-not-ready, or active-now-task`,
+    )
+  }
+
+  for (const pausePrompt of ['/carapace pause', '/carapace pause safely']) {
+    const res = readCarapaceStatus({ root, prompt: pausePrompt })
+    assert.equal(res.action.kind, 'pause', `expected pause for ${pausePrompt}`)
+    assert.equal(
+      res.preflight.conflicts.some((c) => c.kind === 'active-now-task'),
+      false,
+      `${pausePrompt} must not raise active-now-task`,
+    )
+  }
+
+  // Mutating command still raises uncommitted-capability-change while NOW is active
+  const mutating = readCarapaceStatus({ root, prompt: '/carapace run WAS-BATCH' })
+  assert.equal(mutating.preflight.hasConflict, true)
+  assert.ok(mutating.preflight.conflicts.some((c) => c.kind === 'uncommitted-capability-change'))
 })

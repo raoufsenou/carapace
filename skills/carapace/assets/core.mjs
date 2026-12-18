@@ -14,7 +14,7 @@ import { renderBar } from './render.mjs'
 import { parseRegisterStatus } from './register.mjs'
 import { inspectAuditState } from './audit.mjs'
 import { detectAppProfile } from './app-profile.mjs'
-import { detectUncommittedCapabilityChange, readGitState } from './git.mjs'
+import { auditWorktrees, detectUncommittedCapabilityChange, readGitState } from './git.mjs'
 import { detectInterruptedSteps } from './proofs.mjs'
 import {
   buildStageAndOptions,
@@ -98,14 +98,15 @@ export function readCarapaceStatus({
   if (!relConfig) throw new Error('Config path must be a non-empty repository-relative path.')
   const absConfig = join(root, relConfig)
   const detectedAppProfile = detectAppProfile(root)
-  const gitState = readGitState(root)
+  const rawGitState = readGitState(root)
   const appProfile = {
     ...detectedAppProfile,
-    isGitRepo: gitState.isGitRepo,
-    hasWorktrees: gitState.worktrees.length > 1,
+    isGitRepo: rawGitState.isGitRepo,
+    hasWorktrees: rawGitState.worktrees.length > 1,
   }
 
   if (!existsSync(absConfig)) {
+    const gitState = { ...rawGitState, worktreeAudit: auditWorktrees(root, rawGitState, []) }
     const workflow = resolveWorkflow({})
     const gate = buildGate(workflow, { yolo, inline, prompt })
     const legacyPlanCandidate = ['PLAN.md', 'docs/PLAN.md'].find((p) => existsSync(join(root, p))) ?? null
@@ -149,7 +150,7 @@ export function readCarapaceStatus({
 
   const config = readConfigObject(root, relConfig)
   const capabilities = resolveCapabilities(config, appProfile)
-  capabilities.uncommittedChange = detectUncommittedCapabilityChange(root, relConfig, config, gitState)
+  capabilities.uncommittedChange = detectUncommittedCapabilityChange(root, relConfig, config, rawGitState)
   const agents = resolveAgents(config)
   const workflow = resolveWorkflow(config)
   const gate = buildGate(workflow, { yolo, inline, prompt })
@@ -159,6 +160,7 @@ export function readCarapaceStatus({
   const proofDir = safeRelative(config?.completionProofs?.directory ?? DEFAULT_PROOF_DIR) ?? DEFAULT_PROOF_DIR
   const absCanonical = join(root, canonical)
   if (!existsSync(absCanonical)) {
+    const gitState = { ...rawGitState, worktreeAudit: auditWorktrees(root, rawGitState, []) }
     const auditState = inspectAuditState(root, [], gitState.headCommit)
     const base = {
       initialized: false,
@@ -191,6 +193,7 @@ export function readCarapaceStatus({
   const parsed = parseRegisterStatus(readFileSync(absCanonical, 'utf8'))
   if (!parsed) throw new Error(`Cannot parse execution register in ${canonical}`)
 
+  const gitState = { ...rawGitState, worktreeAudit: auditWorktrees(root, rawGitState, parsed.rows) }
   const auditState = inspectAuditState(root, parsed.rows, gitState.headCommit)
   const interruptedSteps = detectInterruptedSteps(root, proofDir, parsed.rows, parsed.now, parsed.isBatch)
   const action = parsePromptAction(prompt, parsed)
