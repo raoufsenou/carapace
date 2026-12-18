@@ -133,11 +133,15 @@ A rushed build renders a state rather than designing it. For every screen, find 
 
 ### The code that draws them
 
-- Components doing several jobs: count their lines and responsibilities.
-- A component, a formatter, or a style rewritten in every screen instead of shared.
-- Work redone on every render.
-- Error boundaries that show internals.
-- Dead code: a component gallery nothing renders, unused tokens and classes.
+- **Duplicated and diverged frontend code**: components, hooks, formatters, validators, or styles rewritten
+  and drifting across screens instead of shared.
+- **Orphaned and dead frontend code**: unused components, dead component galleries/story pages nothing
+  renders, unused hooks/exports/assets/CSS classes/tokens, and unused frontend `package.json` dependencies.
+- **Over-abstracted wrappers**: single-use wrapper components, pass-through prop-drilling layers, or
+  premature generic hooks built for one screen.
+- **Oversized and noisy components**: components doing several jobs (count lines and responsibilities), work
+  redone on every render, error boundaries that show internals, and stale tests or mocks wired to deleted
+  props or routes.
 
 ### Tests
 

@@ -1,7 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runChecks } from '../../app-slop-audit/assets/checker/check-records.mjs'
-import { CANONICAL_PLAN_PATH, checkExecutionProject, readConfigObject } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
+import {
+  CANONICAL_PLAN_PATH,
+  checkCanonicalStructure,
+  checkExecutionProject,
+  readConfigObject,
+} from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
+import {
+  DONE_WORK_WORD_LIMIT,
+  REGISTER_END,
+  REGISTER_START,
+} from '../../execution-plan-integrity/assets/checker/execution-register.mjs'
 import {
   DEFAULT_CONFIG,
   DEFAULT_PROOF_DIR,
@@ -40,11 +50,48 @@ function emptyLifecycleMigration() {
     missingWorkflow: false,
     missingDesignRole: false,
     legacyDesignDocs: [],
+    hasLegacyAgentsTiers: false,
+    legacyOpenTasks: [],
+    bloatedDoneTasks: [],
+    canonicalIssues: [],
     reasons: [],
   }
 }
 
-function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [], docs = null }) {
+function findLegacyOpenTasks(markdown) {
+  if (!markdown) return []
+  const start = markdown.indexOf(REGISTER_START)
+  const end = markdown.indexOf(REGISTER_END)
+  if (start === -1 || end === -1 || end <= start) return []
+  const block = markdown.slice(start + REGISTER_START.length, end)
+  const ids = []
+  const seen = new Set()
+  const stripCode = (value) => (value ?? '').trim().replace(/^`+|`+$/g, '').trim()
+  for (const raw of block.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line.startsWith('|') || !line.endsWith('|')) continue
+    const cells = line.slice(1, -1).split('|').map((c) => c.trim())
+    if (cells.length < 5) continue
+    const isOrdered = /^\d+$/.test(cells[0])
+    const id = stripCode(isOrdered ? cells[1] : cells[0])
+    const state = stripCode(isOrdered ? cells[3] : cells[2])
+    if (id && state === 'OPEN' && !seen.has(id)) {
+      seen.add(id)
+      ids.push(id)
+    }
+  }
+  return ids
+}
+
+function detectLifecycleMigration({
+  config,
+  root,
+  canonical = CANONICAL_PLAN_PATH,
+  canonicalText = '',
+  rows = [],
+  unorderedRows = [],
+  docs = null,
+}) {
   const missingWorkflow = !(
     config?.workflow &&
     typeof config.workflow === 'object' &&
@@ -58,9 +105,31 @@ function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [],
     unorderedRows,
     docs,
   })
+  const hasLegacyAgentsTiers = Boolean(
+    config?.agents &&
+      typeof config.agents === 'object' &&
+      !Array.isArray(config.agents) &&
+      Object.prototype.hasOwnProperty.call(config.agents, 'tiers'),
+  )
+  const legacyOpenTasks = findLegacyOpenTasks(canonicalText)
+  const bloatedDoneTasks = rows
+    .filter((row) => row.state === 'DONE' && (row.work ?? '').split(/\s+/).filter(Boolean).length > DONE_WORK_WORD_LIMIT)
+    .map((row) => row.id)
+  const canonicalIssues = canonicalText ? checkCanonicalStructure(canonicalText, canonical) : []
+
   const reasons = []
   if (missingWorkflow) reasons.push('missing workflow block in .execution-plan-integrity.json')
   if (missingDesignRole) reasons.push('missing roles.design glob in .execution-plan-integrity.json')
+  if (hasLegacyAgentsTiers) reasons.push('removed agents.tiers block in .execution-plan-integrity.json')
+  if (legacyOpenTasks.length > 0) {
+    reasons.push(`removed OPEN state on register row(s) (${legacyOpenTasks.join(', ')})`)
+  }
+  if (bloatedDoneTasks.length > 0) {
+    reasons.push(`DONE row(s) exceeding ${DONE_WORK_WORD_LIMIT}-word Work limit (${bloatedDoneTasks.join(', ')})`)
+  }
+  if (canonicalIssues.length > 0) {
+    reasons.push(`non-canonical ${canonical} structure (${canonicalIssues.length} issue(s))`)
+  }
   if (legacyDesignDocs.length > 0) {
     reasons.push(
       `legacy design doc(s) without Phase: line (${legacyDesignDocs.map((d) => `${d.taskId}: ${d.path}`).join(', ')})`,
@@ -71,6 +140,10 @@ function detectLifecycleMigration({ config, root, rows = [], unorderedRows = [],
     missingWorkflow,
     missingDesignRole,
     legacyDesignDocs,
+    hasLegacyAgentsTiers,
+    legacyOpenTasks,
+    bloatedDoneTasks,
+    canonicalIssues,
     reasons,
   }
 }
@@ -187,7 +260,8 @@ export function readCarapaceStatus({
     return { ...base, stage, options, action, preflight, gate }
   }
 
-  const parsed = parseRegisterStatus(readFileSync(absCanonical, 'utf8'))
+  const canonicalText = readFileSync(absCanonical, 'utf8')
+  const parsed = parseRegisterStatus(canonicalText)
   if (!parsed) throw new Error(`Cannot parse execution register in ${canonical}`)
 
   const gitState = { ...rawGitState, worktreeAudit: auditWorktrees(root, rawGitState, parsed.rows) }
@@ -209,6 +283,8 @@ export function readCarapaceStatus({
   const lifecycleMigration = detectLifecycleMigration({
     config,
     root,
+    canonical,
+    canonicalText,
     rows: parsed.rows,
     unorderedRows: parsed.unorderedRows,
     docs: designDocs,

@@ -147,14 +147,23 @@ Prove every claim in this section at rung 4+ (runnable script or failing test ca
   at real size, silent `catch` fallbacks masking broken invariants, one rule duplicated across schema,
   checker, runtime, or client/server, and workarounds for internal limits leaking into product rules.
 
-### Structure
+### Codebase entropy: duplicated, orphaned, dead, and over-abstracted code
 
-- Modules doing several jobs: count their lines and responsibilities.
-- A helper rewritten in every file, or the same guard pasted into every handler.
-- Error handling that catches one kind of failure and lets the rest crash.
-- Boundaries the architecture states but no lint rule enforces.
-- Dead code: exports, scripts, or manifests nothing imports or executes.
-- Leftovers copied from elsewhere: another project's name, description, storage keys, or dependencies.
+Measure exact counts (duplicate blocks, orphaned files/exports/dependencies, wrapper depth) rather than guessing:
+
+- **Duplicated and diverged code**: copy-pasted helpers, parsers, validators, queries, types, formatters, or
+  guards repeated across files or apps that have drifted out of sync instead of sharing one source of truth.
+- **Orphaned and dead code**: unused files, unreachable branches, unused functions/classes/types/exports,
+  zombie feature flags, dead scripts/hooks/manifests/assets, and unused `package.json` dependencies nothing
+  imports or executes.
+- **Over-engineered and pass-through slop**: single-caller wrapper classes/factories/hooks, interfaces with
+  one implementation, multi-file pass-through chains that only forward arguments, and generic frameworks
+  built for one call site.
+- **Broken and stale wiring**: configs, scripts, docs, mocks, or tests pointing at deleted or renamed files,
+  symbols, or flags.
+- **Structure and boundaries**: modules doing several unrelated jobs (count lines and responsibilities),
+  error handling that catches one failure kind and lets the rest crash, architectural boundaries stated only
+  in prose with no lint rule, and leftovers copied from another project (name, storage keys, dependencies).
 
 ### Data integrity
 

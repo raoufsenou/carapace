@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "taskId": "OC-MIGRATE-AND-ENTROPY-AUDIT",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-MEA-1",
+      "statement": "Upgrade /carapace migrate detection in core.mjs and State 1D in setup.md for legacy agents.tiers, OPEN rows, bloated DONE rows, canonical skeleton issues, dividers, and zero CLAUDE.md references",
+      "source": {
+        "path": "docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md",
+        "anchor": "REQ-MEA-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "findLegacyOpenTasks"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "hasLegacyAgentsTiers"
+        },
+        {
+          "path": "skills/carapace/references/setup.md",
+          "symbol": "hasLegacyAgentsTiers"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MEA-2",
+      "statement": "Add explicit duplicated, orphaned, dead, over-abstracted, and stale-wiring codebase entropy checks to non-ui.md and ui.md",
+      "source": {
+        "path": "docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md",
+        "anchor": "REQ-MEA-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "Codebase entropy: duplicated, orphaned, dead, and over-abstracted code"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Duplicated and diverged frontend code"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MEA-3",
+      "statement": "Sync the full unslop mechanical checklist into technical-writing.md and wire plain-English /carapace unslop routing across prompt.mjs, SKILL.md, and help.md",
+      "source": {
+        "path": "docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md",
+        "anchor": "REQ-MEA-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/technical-writing.md",
+          "symbol": "Unslopped, evidence-labeled prose (`unslop`)"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'unslop'"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "references/technical-writing.md"
+        },
+        {
+          "path": "skills/carapace/references/help.md",
+          "symbol": "/carapace unslop"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MEA-4",
+      "statement": "Unit and contract test coverage plus full repository verification floor pass",
+      "source": {
+        "path": "docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md",
+        "anchor": "REQ-MEA-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "OC-MIGRATE-AND-ENTROPY-AUDIT"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-MIGRATE-AND-ENTROPY-AUDIT"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md",
+    "skills/app-slop-audit/references/non-ui.md",
+    "skills/app-slop-audit/references/ui.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/help.md",
+    "skills/carapace/references/setup.md",
+    "skills/carapace/references/technical-writing.md"
+  ],
+  "integration": [
+    {
+      "entryPoint": "readCarapaceStatus() -> detectLifecycleMigration()",
+      "implementation": "skills/carapace/assets/core.mjs#findLegacyOpenTasks",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    },
+    {
+      "entryPoint": "parsePromptAction() -> evaluatePromptConflicts()",
+      "implementation": "skills/carapace/assets/prompt.mjs#kind: 'unslop'",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "An old-contract repository containing agents.tiers, OPEN rows, a 65-word DONE row, extra ## Working notes, /Users/... path, and substep: scratch triggers lifecycleMigration.needed === true, blocks unslop until migrated, and clears cleanly to needed === false with unslop allowed once migrated",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+      "evidence": "status.test.mjs verified every lifecycleMigration flag before and after migration and verified unslop / clean prose routing; references.test.mjs verified entropy checks, setup.md State 1D, and synced unslop rules (41/41 passed)",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "outOfScope": [
+    "No separate /unslop slash command added (routed cleanly under /carapace).",
+    "No live scripts/install.mjs invocation or unauthorized git commits performed."
+  ],
+  "closedRow": "| 26 | `OC-MIGRATE-AND-ENTROPY-AUDIT` | `IMPLEMENTATION` | `NOW` | Upgrade `/carapace migrate` (`core.mjs` `detectLifecycleMigration()` + `setup.md` State 1D) for old-contract cleanup (`agents.tiers`, `OPEN`, extra H2/local-path/scratch, bloated `DONE` rows, dividers), add explicit duplicated/orphaned/dead/over-abstracted codebase entropy checks to `non-ui.md` and `ui.md`, sync full `unslop` rules to `technical-writing.md`, and wire plain-English `/carapace unslop` routing with tests. Closes when `status.test.mjs`, `references.test.mjs`, and `node scripts/verify.mjs` pass. | `D-PLAN-GRAMMAR-AND-AUDIT-REBUILD` `docs/plans/OC-MIGRATE-AND-ENTROPY-SLOP-design.md` `REQ-MEA-1`..`REQ-MEA-4`. |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline)."
+  ],
+  "unverified": []
+}

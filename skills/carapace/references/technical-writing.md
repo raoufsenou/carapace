@@ -19,10 +19,19 @@ Never mix modes in the same document; split and link instead.
 - Keep modifiers (`only`, `not`) next to the word they modify, and ensure every `it` or `this` has one clear antecedent.
 - Use numbered lists for sequences, bullets for unordered sets, and code font for code/paths/flags.
 
-## 3. Unslopped, evidence-labeled prose
+## 3. Unslopped, evidence-labeled prose (`unslop`)
 
-- Cut AI filler and tells: no vague superlatives (`crucial`, `pivotal`, `vibrant`, `delve`, `leverage`, `landscape`), no `"not just X, but Y"`, no decorative emojis, no chatbot openers/closers (`"I hope this helps"`, `"Let me know if..."`), and no generic conclusions.
-- State what changed and how it works rather than how it feels. Cut any sentence that could be copied unchanged into another repository.
+Apply this mechanical checklist when writing or cleaning (`unslop` / `clean prose`) docs, READMEs, CLI copy, API errors, RFCs, or audit reports:
+
+- Cut trailing `-ing` filler phrases (`highlighting...`, `ensuring...`, `underscoring...`, `showcasing...`).
+- Cut vague attributions (`experts say`, `industry standard`, `best practices`).
+- Cut banned AI vocabulary (`additionally`, `crucial`, `delve`, `enhance`, `foster`, `landscape`, `pivotal`, `showcase`, `testament`, `underscore`, `vibrant`, `seamless`, `powerful`, `leverage`).
+- Cut copula dodging (`serves as`, `boasts`, `features`, `stands as`) — use `is` or `has`.
+- Cut `"not just X, but Y"` / `"not merely X; it's Y"` constructions and forced rule-of-three lists.
+- Cut em-dash and parenthetical crutches and bold-label restatements (`**Clarity**: ensures clarity...`).
+- Cut abstract metaphor nouns (`substrate`, `wedge`, `vector`, `nexus`, `primitive`, `harness`, `surface`, `scaffolding`, `paradigm`, `ratchet`, `north star`, `flywheel`).
+- Cut chatbot openers/closers (`"I hope this helps"`, `"Let me know if..."`), decorative emojis, and generic sentences that could be copied unchanged into another repository.
+- State what changed and how it works rather than how it feels.
 - Label every claim that is not directly verified by an observed run as **`measured`**, **`inferred`**, or **`guess`**.
 - Keep PR briefings short and scannable (under ~40 lines): `Why`, `What changed`, `Scope`, `Tradeoffs`, `Blast Radius`, `Verification` — link long logs or tables rather than pasting raw dumps.
 - Never make a count or tree claim you did not verify at the current head.

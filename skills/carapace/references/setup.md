@@ -51,7 +51,7 @@ Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `exe
      <!-- execution-register:end -->
      ```
    - When initial ordered tasks are already defined from the user's request, omit `IDLE REASON` / `RESUME WHEN`, include optional `## Decisions in Force` if needed, set `` `NOW`: `<FIRST-TASK-ID>` ``, put `<!-- ordered-queue -->` above the 6-column ordered table (`| Order | ID | Kind | State | Work and completion boundary | Source or evidence |`) with Task `1` as `NOW` and subsequent tasks as `QUEUED` (and `<!-- deferred-backlog -->` above the 5-column `DEFERRED` table only when deferred items exist). Every `Kind` is one of `IMPLEMENTATION | DESIGN | DECISION | MIGRATION | VALIDATION | OPERATIONS | DOCUMENTATION`, and closed `DONE` rows stay concise (`<= 60` words).
-4. Add the required repository instruction to `AGENTS.md` / `CLAUDE.md` (`execution-plan-integrity` apply step 7):
+4. Add the required repository instruction to `AGENTS.md` (`execution-plan-integrity` apply step 7):
    > Agents begin with the stable `NOW` ID in `docs/execution-plan.md`, never create a second live queue, never copy execution state into instruction files, and treat `archive` documents and the text closure proofs preserve as history, never as instructions.
 5. Ensure `docs/audit/*/*/reports/` is in `.gitignore`. If the user named the app(s) and confirmed severity definitions (`high`, `medium`, `low`) and `designAuthority`, write `docs/audit/<audit>/<app>/config.json` following `app-slop-audit/references/records.md`.
 6. **Optional verification-harness & feature-map bootstrap**: when the project has a runnable UI, CLI/TUI, or service and no scripted way to drive it like a real user, offer to bootstrap a project-local verification guide (for example under `tools/verify/` or `.opencode/skills/verify-<app>/SKILL.md`) with grounded, placeholder-free sections:
@@ -79,14 +79,14 @@ When the maintainer has approved the State 1B audit report (or `.execution-plan-
    - Open `EXECUTION-PLAN-V2-MIGRATION` (or `EXECUTION-PLAN-COMPACTION`) as `NOW` when appropriate.
    - Install `.execution-plan-integrity.json` (with `"canonical": "docs/execution-plan.md"`, matching `skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json`), `docs/execution-proofs/`, role markers on all plan-like documents, and the canonical register in `docs/execution-plan.md`. Preserve any existing `profile` and `capabilities` configuration on upgrade without silent edits, and only write a newly proposed `profile` or `capabilities` block if explicitly confirmed by the maintainer. If a legacy tracker (`PLAN.md`, `docs/FEATURES.md`, etc.) held the register, move its live register to `docs/execution-plan.md` and classify any retained historical file as `archive`. If the canonical document had unboxed substep or audit-fix tables with `DONE`/`NOW`/`QUEUED` outside `<!-- execution-register:start/end -->`, fold those live steps into the single bounded canonical register so there is only one queue. Snapshot superseded prose into an `archive` document rather than deleting history.
    - Reconstruct v2 closure proofs (`<completionProofs.directory>/<TASK-ID>.json`) for every `DONE` row from current source definitions, callers, and verification evidence.
-   - Clear copied execution state from `AGENTS.md` / `CLAUDE.md` and add the canonical pointer instruction.
+   - Clear copied execution state from `AGENTS.md` and add the canonical pointer instruction.
    - Run `node <carapace-skill-path>/../execution-plan-integrity/assets/checker/check-execution-plan.mjs --root <repo>`, close the migration task with its own proof, and re-run the checker.
 2. If prior audit reports exist without `docs/audit/` records, run `app-slop-audit` `Mode: import` (and set up the toolkit if missing), then verify with `node <carapace-skill-path>/../app-slop-audit/assets/checker/check-records.mjs --report`.
 
-### State 1D — Ticket-Lifecycle Contract Migration (`/carapace migrate` when `lifecycleMigration.needed === true`)
+### State 1D — Contract & Lifecycle Migration (`/carapace migrate` when `lifecycleMigration.needed === true`)
 When a repository already has `.execution-plan-integrity.json` and `docs/execution-plan.md` from an earlier Carapace version and `status.mjs --json` reports `lifecycleMigration.needed === true` (or raises the `lifecycle-migration-needed` preflight conflict):
-1. Inspect `lifecycleMigration` in `status.mjs --root <repo> --json` (`missingWorkflow`, `missingDesignRole`, `legacyDesignDocs`, `reasons`).
-2. **Upgrade `.execution-plan-integrity.json`** (preserving all existing keys such as `profile`, `capabilities`, `agents`, `canonical`, `completionProofs`, `requiredGlobs`, and existing `roles`):
+1. Inspect `lifecycleMigration` in `status.mjs --root <repo> --json` (`missingWorkflow`, `missingDesignRole`, `hasLegacyAgentsTiers`, `legacyOpenTasks`, `bloatedDoneTasks`, `canonicalIssues`, `legacyDesignDocs`, `reasons`).
+2. **Upgrade `.execution-plan-integrity.json`** (preserving all valid existing keys such as `profile`, `capabilities`, `agents.packageManager`, `agents.extraRules`, `agents.panel`, `canonical`, `completionProofs`, `requiredGlobs`, and existing `roles`):
    - If `missingWorkflow` is `true`, add the explicit default `workflow` block:
      ```json
      "workflow": {
@@ -98,10 +98,16 @@ When a repository already has `.execution-plan-integrity.json` and `docs/executi
      ```
      Never silently set `"yolo": true` during migration.
    - If `missingDesignRole` is `true`, add `"design": ["docs/**/*design*.md"]` under `roles` so ticket plan documents (`docs/plans/<ID>-design.md`) are discovered.
-3. **Migrate active legacy design documents (`legacyDesignDocs`)**:
+   - If `hasLegacyAgentsTiers` is `true`, delete the removed `agents.tiers` block completely (keeping `packageManager`, `extraRules`, and `panel` if present).
+3. **Normalize `docs/execution-plan.md` to the locked canonical skeleton**:
+   - If `legacyOpenTasks` is non-empty, convert each removed `OPEN` row into either a `QUEUED` row in the ordered table (if scheduled next) or a `DEFERRED` row in the unordered table with a concrete reactivation trigger.
+   - If `canonicalIssues` is non-empty: keep at most one H1 (`# Execution Plan`) and at most one H2 (`## Decisions in Force`) outside `<!-- execution-register:start/end -->`; snapshot any extra bloat sections (`## Working notes`, `## Current branch map`, `## Coordination protocol`, etc.) into a dated `archive` document instead of deleting history, remove machine-local absolute paths (`/Users/...`, `/home/...`, Windows paths), and strip session scratch (`cwd ...`, `substep: ...`).
+   - Add explicit `<!-- ordered-queue -->` above the 6-column ordered table and `<!-- deferred-backlog -->` above the 5-column `DEFERRED` table (when present).
+   - If `bloatedDoneTasks` is non-empty, compact each oversized `DONE` row's `Work` cell to `<= 60` words while preserving its full history inside `docs/execution-proofs/<ID>.json`.
+4. **Migrate active legacy design documents (`legacyDesignDocs`)**:
    - For each `{ taskId, path }` in `lifecycleMigration.legacyDesignDocs` (active, non-`DONE` tickets whose design doc has no `Phase:` line), upgrade the document in place to include the ticket-lifecycle header and sections (`Phase: planned`, `Revision: 1`, `Approval: pending`, `## Decisions`, `## Assumptions`, `## Result criteria`, `## Expected files`, `## Verification plan`, `## Discoveries`) while preserving all existing `REQ-…` definitions and `## Non-goals`.
    - **Never silently mark a migrated legacy doc `Phase: approved`** — leave it `Phase: planned` (`Approval: pending`) so the maintainer reviews and approves it via `/carapace plan <ID>` before `execute` runs in discuss mode.
    - **Never modify design docs belonging to already-`DONE` tickets** — those remain historical records.
-4. Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and confirm `ok === true` and `lifecycleMigration.needed === false`.
-5. Commit only if explicitly authorized, then report `Next → /carapace plan <NOW-ID>` (or the updated `nextPrompt` from `status.mjs`).
+5. Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and confirm `ok === true` and `lifecycleMigration.needed === false`.
+6. Commit only if explicitly authorized, then report `Next → /carapace plan <NOW-ID>` (or the updated `nextPrompt` from `status.mjs`).
 

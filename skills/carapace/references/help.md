@@ -28,6 +28,7 @@ Read `initialized`, `now`, `stage`, `ticketPlan`, `auditState`, `interruptedStep
 | Run repo-wide plan/proof integrity check | `/carapace verify` | `status.mjs --check` |
 | Chain `plan -> execute -> verify` (or `--yolo` / `--delegate`) | `/carapace run <ID>` | `references/run.md` |
 | Audit UI or backend/data/code, reconcile, or decide verdicts | `/carapace audit [ui\|non-ui]` / `/carapace decide` | `references/audit.md`, `references/decide.md` |
+| Strip AI writing slop from docs, READMEs, CLI copy, or prose | `/carapace unslop <target>` or `/carapace clean prose <target>` | `references/technical-writing.md` |
 | Standalone adversarial challenge or blast-radius check | `/carapace challenge <scope>` or `/carapace what could this break` | `references/verify.md` |
 | Stop cleanly without committing or pick up a prior session | `/carapace pause safely` | `references/execute.md` |
 | Inspect or prune stale `.worktree/` worktrees (human-gated) | `/carapace clean up worktrees` | `references/run.md` |

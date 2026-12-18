@@ -3850,3 +3850,114 @@ test('OC-RUNTIME-HARDENING: structured discovery/decision parsing, pause/cleanup
   assert.equal(failedAudit.counts['safe-to-prune'], 0)
   assert.equal(failedAudit.worktrees[0].bucket, 'review-wip')
 })
+
+test('OC-MIGRATE-AND-ENTROPY-AUDIT: lifecycleMigration detects old-contract drift and unslop routes cleanly (REQ-MEA-1, REQ-MEA-3, REQ-MEA-4)', () => {
+  const root = tempRepo()
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*.md'],
+      roles: { design: ['docs/plans/*-design.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+      agents: { tiers: { light: { effort: 'low' } }, packageManager: 'pnpm' },
+    }),
+  )
+  const bloatedDone = Array.from({ length: 65 }, (_, i) => `word${i + 1}`).join(' ')
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '# Execution Plan',
+      '',
+      '## Working notes',
+      '- Inspected /Users/raouf/Desktop/demo/file.ts',
+      '- substep: finish cleanup',
+      '',
+      '<!-- execution-register:start -->',
+      '`NOW`: `M-2`',
+      '',
+      '| Order | ID | Kind | State | Work | Source or evidence |',
+      '| ---: | --- | --- | --- | --- | --- |',
+      `| 1 | \`M-1\` | \`IMPLEMENTATION\` | \`DONE\` | ${bloatedDone} | Completed 2026-12-01 |`,
+      '| 2 | `M-2` | `IMPLEMENTATION` | `NOW` | Active work. | Plan |',
+      '',
+      '| ID | Kind | State | Work | Trigger or owner |',
+      '| --- | --- | --- | --- | --- |',
+      '| `M-3` | `IMPLEMENTATION` | `OPEN` | Unscheduled item. | Later |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+
+  const before = readCarapaceStatus({ root })
+  assert.equal(before.lifecycleMigration.needed, true)
+  assert.equal(before.lifecycleMigration.hasLegacyAgentsTiers, true)
+  assert.deepEqual(before.lifecycleMigration.legacyOpenTasks, ['M-3'])
+  assert.deepEqual(before.lifecycleMigration.bloatedDoneTasks, ['M-1'])
+  assert.ok(before.lifecycleMigration.canonicalIssues.some((f) => f.includes('## Working notes')))
+  assert.ok(before.lifecycleMigration.canonicalIssues.some((f) => f.includes('machine-local absolute path')))
+  assert.ok(before.lifecycleMigration.canonicalIssues.some((f) => f.includes('session scratch')))
+  assert.equal(before.stage, 'migrate')
+  assert.equal(before.nextPrompt, '/carapace migrate')
+
+  // unslop is blocked when lifecycleMigration is needed, while migrate is allowed
+  assert.equal(readCarapaceStatus({ root, prompt: 'migrate' }).preflight.hasConflict, false)
+  const unslopBlocked = readCarapaceStatus({ root, prompt: 'unslop README.md' })
+  assert.equal(unslopBlocked.action.kind, 'unslop')
+  assert.equal(unslopBlocked.preflight.conflicts[0].kind, 'lifecycle-migration-needed')
+
+  // After migrating config + canonical plan, lifecycleMigration clears and unslop / clean prose run cleanly without NOW lock conflict
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*.md'],
+      roles: { design: ['docs/plans/*-design.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+      agents: { packageManager: 'pnpm' },
+    }),
+  )
+  write(
+    root,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '# Execution Plan',
+      '',
+      '<!-- execution-register:start -->',
+      '`NOW`: `M-2`',
+      '',
+      '<!-- ordered-queue -->',
+      '| Order | ID | Kind | State | Work | Source or evidence |',
+      '| ---: | --- | --- | --- | --- | --- |',
+      '| 1 | `M-1` | `IMPLEMENTATION` | `DONE` | Compact summary. | Completed 2026-12-01 |',
+      '| 2 | `M-2` | `IMPLEMENTATION` | `NOW` | Active work. | Plan |',
+      '',
+      '<!-- deferred-backlog -->',
+      '| ID | Kind | State | Work | Trigger or owner |',
+      '| --- | --- | --- | --- | --- |',
+      '| `M-3` | `IMPLEMENTATION` | `DEFERRED` | Unscheduled item. | Revisit after M-2 |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+
+  const after = readCarapaceStatus({ root })
+  assert.equal(after.lifecycleMigration.needed, false)
+  assert.equal(after.lifecycleMigration.hasLegacyAgentsTiers, false)
+  assert.deepEqual(after.lifecycleMigration.legacyOpenTasks, [])
+  assert.deepEqual(after.lifecycleMigration.bloatedDoneTasks, [])
+  assert.deepEqual(after.lifecycleMigration.canonicalIssues, [])
+
+  for (const prompt of ['unslop README.md', 'clean prose docs/guide.md']) {
+    const res = readCarapaceStatus({ root, prompt })
+    assert.deepEqual(res.action, { kind: 'unslop', taskId: null })
+    assert.equal(res.preflight.hasConflict, false, `${prompt} should not conflict on a migrated repo`)
+  }
+})

@@ -609,6 +609,9 @@ export function parsePromptAction(rawPrompt, status = {}) {
   if (/^run\b/i.test(cleanCommand) || isBareTaskIdPrompt(cleanCommand, knownIdSetUpper)) {
     return { kind: 'run', taskId: matchedId ?? fallbackNow }
   }
+  if (/^(?:unslop|clean\s+prose)\b/i.test(cleanCommand)) {
+    return { kind: 'unslop', taskId: null }
+  }
   if (/^(?:setup|init|initialize|migrate)\b/i.test(cleanCommand)) {
     return { kind: 'setup', taskId: null }
   }
@@ -645,7 +648,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     isVerifyOnly
   if (isReadOnlyAction) return { hasConflict: false, conflicts: [], warnings: [] }
 
-  if (action.kind === 'cleanup') {
+  if (action.kind === 'cleanup' || action.kind === 'unslop') {
     if (status.gitState?.outerGitRoot) {
       conflicts.push({
         kind: 'uninitialized-git-subdirectory',
@@ -660,6 +663,31 @@ export function evaluatePromptConflicts(status, rawPrompt) {
           {
             id: 'verify-only',
             label: 'Run read-only status check',
+            recommended: false,
+            command: '/carapace verify',
+          },
+        ],
+      })
+    }
+    const bypassMigration = hasBypass(
+      stripped,
+      /\bproceed\s+without\s+(?:lifecycle\s+)?(?:migrating|migration)\b/i,
+    )
+    if (action.kind === 'unslop' && status.lifecycleMigration?.needed && !bypassMigration) {
+      const reasons = status.lifecycleMigration.reasons.join('; ')
+      conflicts.push({
+        kind: 'lifecycle-migration-needed',
+        message: `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first before editing.`,
+        options: [
+          {
+            id: 'migrate-lifecycle',
+            label: 'Migrate repository config, execution plan, and active plans to the current contract (Recommended)',
+            recommended: true,
+            command: '/carapace migrate',
+          },
+          {
+            id: 'verify-only',
+            label: 'Run read-only verification checks first',
             recommended: false,
             command: '/carapace verify',
           },
@@ -836,11 +864,11 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     const reasons = status.lifecycleMigration.reasons.join('; ')
     conflicts.push({
       kind: 'lifecycle-migration-needed',
-      message: `This repository has not been migrated to the Carapace ticket-lifecycle contract (${reasons}). Run /carapace migrate first so workflow defaults (yolo: false, inline: true) and plan phases are explicit before running tickets.`,
+      message: `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first so config, canonical plan structure, workflow defaults (yolo: false, inline: true), and plan phases are up to date before running tickets.`,
       options: [
         {
           id: 'migrate-lifecycle',
-          label: 'Migrate repository config and active plans to the ticket-lifecycle contract (Recommended)',
+          label: 'Migrate repository config, execution plan, and active plans to the current contract (Recommended)',
           recommended: true,
           command: '/carapace migrate',
         },

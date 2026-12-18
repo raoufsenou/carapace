@@ -509,3 +509,32 @@ test('OC-AUDIT-SKILL-REBUILD: equal ui/non-ui framing, non-HTTP capture, unslop,
   assert.equal(existsSync(join(repoRoot, 'skills/app-slop-audit/scripts/install.mjs')), true)
   assert.equal(existsSync(join(repoRoot, 'skills/app-slop-audit/agents/openai.yaml')), true)
 })
+
+test('OC-MIGRATE-AND-ENTROPY-AUDIT: upgraded migrate checklist, codebase entropy checks, and synced unslop routing (REQ-MEA-1..REQ-MEA-4)', () => {
+  const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
+  const nonUi = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/non-ui.md'), 'utf8')
+  const ui = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/ui.md'), 'utf8')
+  const writing = readFileSync(join(here, 'references/technical-writing.md'), 'utf8')
+  const help = readFileSync(join(here, 'references/help.md'), 'utf8')
+
+  // REQ-MEA-1: setup.md State 1D covers full contract migration and has zero CLAUDE.md
+  assert.equal(setup.includes('CLAUDE.md'), false, 'setup.md must not reference CLAUDE.md')
+  for (const token of ['hasLegacyAgentsTiers', 'legacyOpenTasks', 'bloatedDoneTasks', 'canonicalIssues', '<!-- ordered-queue -->', '<!-- deferred-backlog -->']) {
+    assert.ok(setup.includes(token), `setup.md State 1D must cover ${token}`)
+  }
+
+  // REQ-MEA-2: explicit codebase entropy checks in non-ui.md and ui.md
+  for (const token of ['Duplicated and diverged code', 'Orphaned and dead code', 'zombie feature flags', 'unused `package.json` dependencies', 'Over-engineered and pass-through slop', 'Broken and stale wiring']) {
+    assert.ok(nonUi.toLowerCase().includes(token.toLowerCase()), `non-ui.md must cover ${token}`)
+  }
+  for (const token of ['Duplicated and diverged frontend code', 'Orphaned and dead frontend code', 'Over-abstracted wrappers']) {
+    assert.ok(ui.includes(token), `ui.md must cover ${token}`)
+  }
+
+  // REQ-MEA-3: full unslop checklist synced into technical-writing.md + plain-English routing in SKILL.md and help.md
+  for (const token of ['unslop', 'trailing `-ing`', 'serves as', 'forced rule-of-three', 'bold-label restatements', 'substrate', 'flywheel']) {
+    assert.ok(writing.toLowerCase().includes(token.toLowerCase()), `technical-writing.md must include ${token}`)
+  }
+  assert.match(skill, /unslop.*clean prose.*references\/technical-writing\.md/i)
+  assert.match(help, /\/carapace unslop/)
+})
