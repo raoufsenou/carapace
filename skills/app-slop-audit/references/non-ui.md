@@ -41,6 +41,15 @@ config's standards as `realSize` so every version audits at the same size.
 
 - Measure, do not characterise: the rows a request returns, the queries it runs, how long it takes. "4,200
   rows and 61 queries in one request, 1.9 s" is a finding; "slow" is not.
+- Performance and forensics rigour: vet every performance claim (baseline, speedup, or regression) against
+  the seven `benchmark-checklist` questions (named limiter, tuned release build, hardware/Amdahl limits,
+  error count, 5+ alternating runs with median and range, end-to-end relevance, and proof the timed work
+  actually happened). For memory leaks or idle-CPU spins, capture real CPU profiles, heap snapshots, or
+  traces queried via SQLite so hot frames and retainer chains map back to exact `file:line`.
+- Proof-only finding survival and 5-rung blast-radius ladder: prove runtime and breakage claims by running
+  real code rather than static speculation. Target rung 4+ on the 5-rung certainty ladder (1: prose claim;
+  2: cited `file:line`; 3: walked failure path; 4: runnable script or test calling the real code that fails
+  loudly; 5: reproduced in the running app) and drop claims you cannot back with observed evidence.
 
 ### What generation leaves behind
 
@@ -54,7 +63,22 @@ something, so none of them is style.
 - Calls to functions, options, or flags the installed version does not have, kept quiet by a cast or a
   catch.
 - Failures swallowed so a run looks fine: a catch that logs and carries on, a fallback that hides an error.
-- Comments that narrate the code, or describe what it once did, which mislead the next change.
+- Comments and suppressions audit: apply a strict keep-list for comments — keep only (1) legal or licence
+  headers, (2) public API contracts, (3) proven external or vendor gotchas you cannot change, and (4) issue
+  or RFC links. Audit `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, and `"IMPORTANT / do not remove"`
+  workaround sermons: flag our-code surprises as reshape findings and treat correctness or safety
+  suppressions as defects to fix or encode rather than hide.
+
+### Types and boundaries
+
+- Optional-field bags where fields depend on each other instead of discriminated unions with a literal
+  discriminant that make illegal states unrepresentable.
+- Raw primitives mixed up across domains instead of verified branded primitives minted by a validating
+  boundary parser or verifying type guard (never by raw `as`).
+- External payloads left as `any` or raw `Record<string, unknown>` past the entry boundary instead of
+  `unknown` parsed once into a named domain type (using the project's schema library where present).
+- Unverified `as` casts, missing `never` exhaustiveness checks on union switches, and lying type guards
+  that return `true` without checking every field they claim.
 
 ### Rules and trust
 
@@ -85,6 +109,8 @@ something, so none of them is style.
 
 ### Tests
 
+- Behavior vs. implementation: flag mock-heavy tests that still pass when user-observable behaviour breaks
+  or shatter on harmless internal refactors.
 - What do they assert: that each rule holds and refuses what it should, or only that the code runs?
 - Are they seeded at toy size?
 - For each finding, which test would fail on it? When none could, its problem says so; what will prove it
@@ -112,3 +138,8 @@ nothing that could fail on any of it.
 - The new version is the code as it should be, as a diff where it changes code that exists. When the change
   spans many files, give the one that shows its shape and name the rest. A sentence is never the new
   version.
+- Prefer durable enforcement in proposals using the four-level enforcement hierarchy (strongest first):
+  1. **Architecture**: shape modules and boundaries so the bad path cannot exist.
+  2. **Types**: encode the invariant in the type system or schema.
+  3. **Lint or CI check**: enforce via a static rule or check whose error message names the fix.
+  4. **Behavior test** (with prose or comments last, only when none of the above can hold the rule).

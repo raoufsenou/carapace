@@ -346,3 +346,60 @@ test('PSTACK-CRAFT-AND-HELP: /carapace help, craft playbooks, principles, TS/wri
     assert.match(content, /report pre-existing base problems in one line/i, `${worker} must include base-problem rule`)
   }
 })
+
+test('PSTACK-APP-SLOP-AUDIT: upgraded non-ui.md, ui.md, and fixing.md preserve zero-browser rule and align .worktree/ paths (REQ-ASA-1..REQ-ASA-4)', () => {
+  const nonUi = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/non-ui.md'), 'utf8')
+  const ui = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/ui.md'), 'utf8')
+  const fixing = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/fixing.md'), 'utf8')
+
+  // REQ-ASA-1 + Risk guard (zero-browser rule preserved)
+  assert.match(nonUi, /No\s+browser and no screenshot/i)
+  for (const token of [
+    'discriminated unions',
+    'verified branded primitives',
+    'Record<string, unknown>',
+    'never` exhaustiveness',
+    'lying type guards',
+    'keep-list',
+    'eslint-disable',
+    '@ts-ignore',
+    '@ts-expect-error',
+    'IMPORTANT / do not remove',
+    'four-level enforcement hierarchy',
+    'Behavior vs. implementation',
+    'benchmark-checklist',
+    'SQLite',
+    '5-rung blast-radius',
+    'rung 4+',
+  ]) {
+    assert.ok(nonUi.toLowerCase().includes(token.toLowerCase()), `non-ui.md must cover ${token}`)
+  }
+
+  // REQ-ASA-2
+  for (const token of [
+    'AI-writing copy tells',
+    'not just X, but Y',
+    'decorative emojis',
+    'visual parity baselines',
+    'anti-shortcut clauses',
+    'Sub-features',
+    'How to get to it',
+    'Driving it',
+    'Gotchas',
+  ]) {
+    assert.ok(ui.toLowerCase().includes(token.toLowerCase()), `ui.md must cover ${token}`)
+  }
+
+  // REQ-ASA-3
+  for (const token of [
+    'Characterization pin',
+    'One-wave legacy deletion',
+    'Attack the Premise',
+    'worker.md',
+    'git patch-id',
+    '.worktree/<audit>-apply-<app>',
+  ]) {
+    assert.ok(fixing.includes(token), `fixing.md must cover ${token}`)
+  }
+  assert.equal(fixing.includes('../<project>-<audit>-apply/<app>'), false, 'fixing.md must replace old ../<project>-<audit>-apply path')
+})

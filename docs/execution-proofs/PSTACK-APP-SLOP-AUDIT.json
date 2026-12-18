@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "taskId": "PSTACK-APP-SLOP-AUDIT",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-ASA-1",
+      "statement": "Upgrade non-ui.md with TS/type discipline, comment/suppression audit, enforcement hierarchy, forensics, and proof-only survival",
+      "source": {
+        "path": "docs/plans/pstack-slop-review-design.md",
+        "anchor": "REQ-ASA-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "### Types and boundaries"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "four-level enforcement hierarchy"
+        },
+        {
+          "path": "skills/app-slop-audit/references/non-ui.md",
+          "symbol": "5-rung blast-radius ladder"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASA-2",
+      "statement": "Upgrade ui.md with unslopped UI copy checks, visual parity baselines, and feature-map coverage",
+      "source": {
+        "path": "docs/plans/pstack-slop-review-design.md",
+        "anchor": "REQ-ASA-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "user-POV feature map (`Sub-features`, `How to get to it`, `Driving it`, `Gotchas`)"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "deterministic visual parity baselines"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Filler and AI-writing copy tells:"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASA-3",
+      "statement": "Upgrade fixing.md with characterization pins, one-wave legacy deletion, Attack the Premise, patch-id, and .worktree/ paths",
+      "source": {
+        "path": "docs/plans/pstack-slop-review-design.md",
+        "anchor": "REQ-ASA-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/fixing.md",
+          "symbol": "**Characterization pin before structural refactors**"
+        },
+        {
+          "path": "skills/app-slop-audit/references/fixing.md",
+          "symbol": "**One-wave legacy deletion**"
+        },
+        {
+          "path": "skills/app-slop-audit/references/fixing.md",
+          "symbol": "`git worktree add -b <audit>-apply/<app> .worktree/<audit>-apply-<app> <commit>`"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-ASA-4",
+      "statement": "Preserve app-slop-audit record schema, checker, and fanout.mjs invariants",
+      "source": {
+        "path": "docs/plans/pstack-slop-review-design.md",
+        "anchor": "REQ-ASA-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/assets/checker/records.test.mjs",
+          "symbol": "sound records pass"
+        },
+        {
+          "path": "skills/app-slop-audit/assets/fanout/fanout.test.mjs",
+          "symbol": "owns"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/app-slop-audit/assets/checker/records.test.mjs skills/app-slop-audit/assets/fanout/fanout.test.mjs skills/app-slop-audit/scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/app-slop-audit/references/non-ui.md",
+    "skills/app-slop-audit/references/ui.md",
+    "skills/app-slop-audit/references/fixing.md",
+    "skills/carapace/references.test.mjs",
+    "docs/plans/pstack-slop-review-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/PSTACK-APP-SLOP-AUDIT.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/app-slop-audit/references/non-ui.md",
+      "implementation": "skills/app-slop-audit/references/non-ui.md#### Types and boundaries",
+      "consumer": "skills/carapace/references.test.mjs#PSTACK-APP-SLOP-AUDIT: upgraded non-ui.md, ui.md, and fixing.md"
+    },
+    {
+      "entryPoint": "skills/app-slop-audit/references/fixing.md",
+      "implementation": "skills/app-slop-audit/references/fixing.md#.worktree/<audit>-apply-<app>",
+      "consumer": "skills/carapace/references.test.mjs#fixing.md must replace old ../<project>-<audit>-apply path"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "non-ui.md preserves the zero-browser capture rule while adding TS/boundary, comment/suppression keep-list, 4-level enforcement hierarchy, forensics, and 5-rung blast-radius checks; fixing.md drops the legacy ../<project>-<audit>-apply/<app> worktree path.",
+      "kind": "test",
+      "evidence": "skills/carapace/references.test.mjs asserts every required section across non-ui.md, ui.md, and fixing.md, asserts the zero-browser rule survives, and rejects the legacy worktree path.",
+      "result": "passed"
+    },
+    {
+      "assertion": "No record schema, checker, or fanout.mjs invariants regressed.",
+      "kind": "test",
+      "evidence": "All existing app-slop-audit records.test.mjs, fanout.test.mjs, and install.test.mjs suites pass unchanged under node scripts/verify.mjs.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No JSON record schemas (vN.json, vN-verdicts.json, fixes/<STEP>.json) or check-records.mjs contracts were modified; no live install scripts were run."
+  ],
+  "closedRow": "| 20 | `PSTACK-APP-SLOP-AUDIT` | `IMPLEMENTATION` | `NOW` | Upgrade `skills/app-slop-audit/references/{non-ui,ui,fixing}.md` with TS/boundary discipline, comment/suppression keep-list, 4-level enforcement hierarchy, behavior-vs-implementation test checks, perf/forensics, proof-only blast-radius, unslopped UI copy tells, visual parity baselines, user-POV feature-map coverage, characterization pins, one-wave legacy API deletion, `Attack the Premise`, `patch-id`, and `.worktree/` paths. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/pstack-slop-review-design.md` (`REQ-ASA-1`..`REQ-ASA-4`). |",
+  "notes": [
+    "Self-verified (inline): spike-first check confirmed app-slop-audit tests do not hardcode ../<project>-<audit>-apply/, all three reference files upgraded cleanly in existing voice, and full verify.mjs suite passed."
+  ]
+}

@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Upgrade `app-slop-audit` with Pstack Craft, Forensics, and OpenCode Worktrees
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-18)
 Locked 2026-12-18

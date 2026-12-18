@@ -11,8 +11,14 @@ belongs to the [non-UI audit](non-ui.md).
 - Serve copies of real data at real size, never the originals. Point every paid or external service at an
   address that refuses connections, such as `http://127.0.0.1:9`, so no click can spend money or send
   anything.
-- Start from the app's routes, read from its router, and the states of each, so the report's coverage
-  appendix accounts for every one: captured, or not reached and why.
+- Start from the app's routes, read from its router, and the states of each, paired with the project's
+  user-POV feature map (`Sub-features`, `How to get to it`, `Driving it`, `Gotchas`) when present so
+  multi-step journeys hidden behind a single route are audited alongside route-level screens. The report's
+  coverage appendix accounts for every route and mapped feature: captured, or not reached and why.
+- For `v2+` re-audits and redesign migrations, establish deterministic visual parity baselines (image-diff
+  screenshots of current screens and states) before judging regressions or parity claims. Hold strict
+  anti-shortcut clauses: never edit the baseline, weaken the harness, or distort component structure to
+  make an image diff pass; if a baseline looks wrong, stop and ask the maintainer.
 - Capture with scripts in the report folder's `capture/`, numbered in the order they run, driving a browser
   through each screen and state at 1440 × 900 and 390 × 844: full-page and element screenshots in `shots/`,
   and the measurements each finding cites (heights, contrast ratios, counts, durations) in `facts.jsonl`,
@@ -47,8 +53,10 @@ of them is taste.
   stock avatars, an example company, a count nothing counts.
 - Controls that look live and do nothing: a button without a handler, a link to `#`, a menu item that
   opens nothing, a setting nothing reads.
-- Filler: a welcome that says nothing, a tagline, descriptions that would fit any app, an empty state that
-  apologises instead of offering the action that fills it.
+- Filler and AI-writing copy tells: a welcome that says nothing, filler taglines, vague superlatives
+  ("seamless", "crucial", "powerful", "vibrant"), `"not just X, but Y"` constructions, chatbot empty states
+  that apologise instead of offering the action that fills them, decorative emojis used as ornament, and
+  descriptions that would fit any app.
 - Claims the app does not back: "secure", "real-time", "AI-powered", or a badge, a status, or a figure
   that nothing measures.
 - Decoration with no job: gradients, glows, glass, emoji or icons as ornament, an animation on everything,

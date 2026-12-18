@@ -23,6 +23,17 @@ callers and real data need. Where the build departs from the proposal, record in
 the step's fix file, what was decided, why, the strongest case against, and what would change it. A
 departure is not a failure; an unrecorded one is.
 
+- **Characterization pin before structural refactors**: before reshaping shared code or multi-file modules,
+  pin current observable behaviour with a focused test, snapshot, or equivalence check and keep it green
+  across every move.
+- **One-wave legacy deletion**: when replacing an internal API, helper, or component, migrate all callers
+  and delete the legacy API in the same wave; leave no throwaway compatibility shims behind.
+- **`Attack the Premise` and worker scope bar**: if two failed fix attempts sharing one premise fail the
+  same proof or gate, stop patching, write the premise down, and test it directly before a third try.
+  Follow `worker.md` scope-bar discipline: the step's brief and proofs are the whole bar — add no extra
+  gates above it, hold only for a failing check at this head or a real user-facing bug, and report any
+  pre-existing base problem in one line without derailing the step.
+
 ## Proof
 
 Each finding closes with its proofs, in its entry in the step's fix file. [records.md](records.md) gives each
@@ -99,8 +110,9 @@ Before any agent starts, the coordinator:
    run is working in the project, and records the fan-out in the plan: the audit, the commit it starts from,
    and each agent's app, branch, worktree, paths, and steps. It commits that record, so the plan in every
    worktree already holds it.
-2. Adds a worktree for each app on a branch of its own from the commit that holds the record, outside the
-   project's folder, where the project's own tools never look: `git worktree add -b <audit>-apply/<app> ../<project>-<audit>-apply/<app> <commit>`.
+2. Adds a worktree for each app on a branch of its own from the commit that holds the record, inside the
+   gitignored `.worktree/` directory: `git worktree add -b <audit>-apply/<app> .worktree/<audit>-apply-<app> <commit>`
+   (ensuring `.worktree/` is listed in `.gitignore` or `.git/info/exclude`).
 3. Prepares each worktree as the project prepares a new checkout: installs its dependencies, and copies the
    ignored local files its commands need, such as environment files, without showing what they hold.
 4. Starts one agent per app, telling it the audit, its app, worktree, branch, paths, and steps; the toolkit;
@@ -130,7 +142,10 @@ As each agent returns, the coordinator merges its branch, one branch at a time, 
    change it needed in a step of its own on the project's branch, commits that path on the agent's branch as
    the fan-out's commit holds it, and checks again. Uncommitted work is a step the agent did not finish, which
    the coordinator finishes in the worktree or hands back to the agent.
-3. It merges with `git merge --no-ff <branch>`, which keeps the agent's commits as they are.
+3. It merges with `git merge --no-ff <branch>`, which keeps the agent's commits as they are. If a verified
+   fan-out branch had to be rebased before merge, confirm its diff is unchanged via
+   `git diff <old-base>..<old-head> | git patch-id --stable` vs. the rebased diff; any `patch-id` change
+   requires fresh verification before merging.
 4. It writes the shared entries the agent returned in the fix files of their steps in
    `docs/audit/<audit>/shared/fixes/`, adds to the toolkit what the agent named, and records the agent's steps
    in the plan, with a step of its own for each path the agent needed. It runs the checker for the whole
