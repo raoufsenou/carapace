@@ -12,6 +12,7 @@ export const JS_TEST_SUITES = Object.freeze([
   'skills/app-slop-audit/assets/checker/records.test.mjs',
   'skills/app-slop-audit/assets/fanout/fanout.test.mjs',
   'skills/app-slop-audit/scripts/install.test.mjs',
+  'skills/carapace/assets/journey/journey.test.mjs',
   'skills/carapace/assets/status.test.mjs',
   'skills/carapace/references.test.mjs',
   'skills/execution-plan-integrity/assets/checker/execution-register.test.mjs',

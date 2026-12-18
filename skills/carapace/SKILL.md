@@ -23,7 +23,7 @@ Task from the user: $ARGUMENTS
      - `app-slop-audit` checker: `node <carapace-skill-path>/../app-slop-audit/assets/checker/check-records.mjs`
      - `app-slop-audit` worktree queue & ownership checker: `node <carapace-skill-path>/../app-slop-audit/assets/fanout/fanout.mjs`
      - `app-slop-audit` report template: `<carapace-skill-path>/../app-slop-audit/assets/report/review.html`
-   - Never read the `.mjs` implementation source of `status.mjs`, `check-execution-plan.mjs`, `execution-register.mjs`, `check-records.mjs`, `records.mjs`, or `report.mjs`, and never run `execution-register.test.mjs` on user repositories. Run the CLI scripts directly.
+   - Never read the `.mjs` implementation source of `status.mjs`, `check-execution-plan.mjs`, `execution-register.mjs`, `check-records.mjs`, `records.mjs`, or `report.mjs`, or the `assets/journey/` implementation/viewer source (`cli.mjs`, `builder.mjs`, `layout.mjs`, `image.mjs`, `viewer/runtime.js`, `viewer/viewer.css`), and never run `execution-register.test.mjs` on user repositories. Run the CLI scripts directly.
    - Never mark a task `DONE` without a valid semantic closure proof at `<completionProofs.directory>/<TASK-ID>.json` passing `check-execution-plan.mjs` (and, for `app-slop-audit` fix steps, a fix record at `docs/audit/<audit>/<app>/fixes/<STEP>.json` passing `check-records.mjs`).
 3. **Git, worktree, and secret safety**:
    - Read repository state (`git status`) before any state-dependent command.
@@ -71,8 +71,8 @@ When `$ARGUMENTS` contains any instruction (natural language or an action such a
    - **Yolo (`gate.yolo`)**: **off (`false`) by default**. Turn on only via `--yolo` or `workflow.yolo: true`; force off over a configured `true` via `--discuss`. Last flag wins.
    - **Inline (`gate.inline`)**: **on (`true`) by default**. Turn delegation on via `--delegate` or `workflow.inline: false`; force inline over a configured `false` via `--inline`. Last flag wins.
 2. Check `action`, `ticketPlan`, `gate`, and `preflight` in the output of `status.mjs --root <repo> --json --prompt "<$ARGUMENTS>"`.
-   - **Read-only actions (`help`, `sharpen` / `reframe`, standalone `challenge` / `blast radius`, bare `verify`)** mutate no files and proceed without mutating preflight blocks.
-   - **Plain-English triggers**: `help [question]` -> `references/help.md`; `sharpen` / `reframe <idea>` -> `references/sharpen.md`; `unslop` / `clean prose <target>` -> `references/technical-writing.md`; `challenge` / `blast radius` / `what could this break` -> `references/verify.md`; `pause` / `pause safely` -> uncommitted checkpoint in `references/execute.md`; `clean up worktrees` -> human-gated cleanup in `references/run.md`.
+   - **Read-only actions (`help`, `sharpen` / `reframe`, standalone `challenge` / `blast radius`, bare `verify`, and capability-gated `journey`)** mutate no product files and proceed without mutating preflight blocks.
+   - **Plain-English triggers**: `help [question]` -> `references/help.md`; `sharpen` / `reframe <idea>` -> `references/sharpen.md`; `journey` / `show flow` / `show what you built` -> `references/journey.md`; `unslop` / `clean prose <target>` -> `references/technical-writing.md`; `challenge` / `blast radius` / `what could this break` -> `references/verify.md`; `pause` / `pause safely` -> uncommitted checkpoint in `references/execute.md`; `clean up worktrees` -> human-gated cleanup in `references/run.md`.
 3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
    - State the exact conflict from `preflight.conflicts` (including `lifecycle-migration-needed`, phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
@@ -119,7 +119,7 @@ The root playbook, its invariants, entry dispatch, and OpenCode rules always app
 - `execute <ID>` (craft playbooks, spike-first `prototype`, `Attack the Premise`, deviations, uncommitted pause/pickup) -> `references/execute.md`
 - `verify <ID>` (proof-only `interrogate`, 5-rung `blast-radius`, `benchmark-checklist`, `patch-id`, `Discoveries` gate, closure proof; bare `verify` stays repo-wide check) -> `references/verify.md`
 - `run <ID>` (chained `plan -> execute -> verify`, parallel batch, safe worktree cleanup) -> `references/run.md`
-- On-demand craft & writing references: `references/craft-playbooks.md`, `references/principles.md`, `references/typescript-best-practices.md`, `references/technical-writing.md`, `references/sharpen.md`
+- On-demand craft, writing & UI-flow references: `references/craft-playbooks.md`, `references/principles.md`, `references/typescript-best-practices.md`, `references/technical-writing.md`, `references/sharpen.md`, `references/journey.md`
 - Core contracts: `references/requirements.md`, `references/capabilities.md`, `references/agents.md`
 
 ## 5. Close & Next Step Suggestion

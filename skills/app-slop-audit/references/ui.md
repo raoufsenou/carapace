@@ -77,6 +77,8 @@ of them is taste.
 - Can every thing a page names be followed to its own page? Are related views linked both ways?
 - What does a wrong address show: the app's own page inside its frame, or the framework's?
 - Does every page have its own title? Is there a layout for a narrow screen?
+- **Titled scrolling**: does content scrolling under a fixed header, with long titles, stay readable across top, middle, and end scroll states without clipping or overlapping controls?
+- **Hovered cursor semantics**: does the cursor match the hovered region's primary operation — editing, clicking, or dedicated dragging/panning?
 
 ### Words
 
@@ -103,6 +105,7 @@ A rushed build renders a state rather than designing it. For every screen, find 
 - Refused: does the form keep what was typed?
 - Interrupted: what do a reload, the back button, or a closed tab do to a running or paid operation?
 - Partial or outdated: is it marked, and does it say what to do?
+- **Partial-load control feedback**: during filter, sort, pagination, or view switching, do controls give immediate feedback while only the affected content loads — including delayed requests, rapid changes, empty results, and retry?
 
 ### Page structure
 

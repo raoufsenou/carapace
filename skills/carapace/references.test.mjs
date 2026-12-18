@@ -28,6 +28,7 @@ test('every workflow reference in SKILL.md resolves one level deep', () => {
     'typescript-best-practices.md',
     'technical-writing.md',
     'sharpen.md',
+    'journey.md',
     'requirements.md',
     'capabilities.md',
     'agents.md',
@@ -537,4 +538,51 @@ test('OC-MIGRATE-AND-ENTROPY-AUDIT: upgraded migrate checklist, codebase entropy
   }
   assert.match(skill, /unslop.*clean prose.*references\/technical-writing\.md/i)
   assert.match(help, /\/carapace unslop/)
+})
+
+test('OC-JOURNEY-PLAYBOOK-AND-ROUTING: journey.md, SKILL.md guard/trigger, help.md row, verify.md opt-in hook, and 3 UI audit checks (REQ-JP-1, REQ-JP-3..REQ-JP-5)', () => {
+  const journey = readFileSync(join(here, 'references/journey.md'), 'utf8')
+  const help = readFileSync(join(here, 'references/help.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
+  const ui = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/ui.md'), 'utf8')
+  const report = readFileSync(join(repoRoot, 'skills/app-slop-audit/references/report.md'), 'utf8')
+
+  // REQ-JP-1: concise on-demand journey.md
+  const journeyLines = journey.split('\n').length
+  assert.ok(journeyLines >= 55 && journeyLines <= 100, `journey.md should stay concise (~60-90 lines, got ${journeyLines})`)
+  for (const token of [
+    'Strictly read-only',
+    'shortest complete path',
+    'collapsible branches',
+    'Never fabricate',
+    'docs/journeys/<slug>/',
+    '.gitignore',
+    'Reuse before capturing',
+    'assets/journey/cli.mjs layout',
+    'Never read `assets/journey/`',
+    'REVIEW.md',
+    'docs/journeys/<slug>/site/index.html',
+    'kill it immediately',
+  ]) {
+    assert.ok(journey.toLowerCase().includes(token.toLowerCase()), `journey.md must cover ${token}`)
+  }
+
+  // REQ-JP-3: SKILL.md (<= 160 lines, never-read guard, plain-English trigger), help.md row, verify.md opt-in hook
+  assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
+  for (const token of ['assets/journey/', 'cli.mjs', 'builder.mjs', 'layout.mjs', 'image.mjs', 'viewer/runtime.js', 'viewer/viewer.css']) {
+    assert.ok(skill.includes(token), `SKILL.md must include ${token} in never-read guard`)
+  }
+  assert.match(skill, /journey.*show flow.*show what you built.*references\/journey\.md/i)
+  assert.match(help, /Show what was built as an interactive user flow.*\/carapace show flow.*references\/journey\.md/i)
+  assert.match(verify, /never run journey generation by default/i)
+  assert.match(verify, /references\/journey\.md/)
+  assert.match(verify, /Result criteria/)
+  assert.match(verify, /Verification plan/)
+  assert.match(verify, /docs\/journeys\/<slug>\//)
+
+  // REQ-JP-4: 3 cherry-picked UI checks in ui.md while keeping app-slop-audit decoupled from journey exports
+  for (const token of ['Titled scrolling', 'Partial-load control feedback', 'Hovered cursor semantics']) {
+    assert.ok(ui.includes(token), `app-slop-audit/references/ui.md must include ${token}`)
+  }
+  assert.equal(report.includes('docs/journeys/'), false, 'app-slop-audit report.md must stay decoupled from docs/journeys/')
 })

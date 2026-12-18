@@ -500,6 +500,8 @@ const NON_UI_AUDIT_SCOPE_RE = /\b(?:backend|data|api|cli|code|non-?ui)\b/i
 const PARALLEL_KEYWORDS_RE = /(?<![A-Za-z0-9_-])(?:parallel|fan[\s-]?out|batch|worktrees?)(?![A-Za-z0-9_-])/i
 const DEV_SERVER_KEYWORDS_RE =
   /(?<![A-Za-z0-9_-])(?:dev server|serve|browser|capture|screenshot|rendered app)(?![A-Za-z0-9_-])/i
+const JOURNEY_ACTION_RE =
+  /^(?:(?:ui[\s-]+)?journey|user[\s-]+flow|(?:show|map|review)\s+(?:me\s+)?(?:the\s+)?(?:(?:ui|user)\s+)?flow|show\s+(?:me\s+)?what\s+(?:you|was|we)\s+built)\b/i
 
 function hasRunnableNow(value) {
   return typeof value === 'string' && value.length > 0 && !RESERVED_TASK_IDS.has(value.toUpperCase())
@@ -531,6 +533,14 @@ function isBareTaskIdPrompt(command, knownIdSetUpper) {
     expectId = false
   }
   return tokens.length > 0 && !expectId
+}
+
+function extractFallbackTaskId(cleanCommand) {
+  for (const raw of cleanCommand.split(/[\s,;]+/)) {
+    const token = raw.replace(/^`([^`]+)`$/, '$1').replace(/[.?!:]+$/, '')
+    if (isFallbackTaskId(token)) return token
+  }
+  return null
 }
 
 function extractFirstTaskIdFromCommand(cleanCommand, status) {
@@ -612,6 +622,9 @@ export function parsePromptAction(rawPrompt, status = {}) {
   if (/^(?:unslop|clean\s+prose)\b/i.test(cleanCommand)) {
     return { kind: 'unslop', taskId: null }
   }
+  if (JOURNEY_ACTION_RE.test(cleanCommand)) {
+    return { kind: 'journey', taskId: matchedId ?? extractFallbackTaskId(cleanCommand) }
+  }
   if (/^(?:setup|init|initialize|migrate)\b/i.test(cleanCommand)) {
     return { kind: 'setup', taskId: null }
   }
@@ -647,6 +660,41 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     action.kind === 'pause' ||
     isVerifyOnly
   if (isReadOnlyAction) return { hasConflict: false, conflicts: [], warnings: [] }
+
+  if (action.kind === 'journey') {
+    const capabilities = status.capabilities?.values
+    const bypassCapability = hasBypass(
+      stripped,
+      /\bproceed\s+without\s+(?:capability|engine|that\s+engine|uiAudit|devServer)\b/i,
+    )
+    if (
+      capabilities &&
+      !bypassCapability &&
+      capabilities.uiAudit?.enabled === false &&
+      capabilities.devServer?.enabled === false
+    ) {
+      conflicts.push({
+        kind: 'capability-disabled',
+        message:
+          "uiAudit and devServer are disabled in this repository's capability profile. Set capabilities.uiAudit or capabilities.devServer to true in .execution-plan-integrity.json, then rerun; do not enable it silently.",
+        options: [
+          {
+            id: 'verify-capability',
+            label: 'Inspect state and the exact config key first (Recommended)',
+            recommended: true,
+            command: '/carapace verify',
+          },
+          {
+            id: 'proceed-without-capability',
+            label: 'Proceed without that engine (the requested action cannot run)',
+            recommended: false,
+            command: `/carapace proceed without capability: ${stripped}`,
+          },
+        ],
+      })
+    }
+    return { hasConflict: conflicts.length > 0, conflicts, warnings: [] }
+  }
 
   if (action.kind === 'cleanup' || action.kind === 'unslop') {
     if (status.gitState?.outerGitRoot) {

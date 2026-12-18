@@ -41,6 +41,7 @@ Check every item against the real code and diff:
 7. **SHA-echo & `git patch-id` rebase survival**: record the verified `HEAD` SHA in your verification summary (SHA-echo). When a branch is rebased after verification without intent changes, compare `git diff <old-base>..<old-head> | git patch-id --stable` against `git diff <new-base>..<new-head> | git patch-id --stable`: identical patch-id confirms the diff survived rebase unchanged; any patch-id change requires fresh verification.
 8. **Discoveries gate**: confirm every entry in `## Discoveries` has a valid class (`gap`, `deviation`, `amendment`, `follow-up`, `rethink`) and is resolved.
 9. **Audit fix records (when applicable)**: verify `docs/audit/<audit>/<app>/fixes/<ID>.json` with `check-records.mjs` and delete any temporary measurement scripts outside the committed toolkit.
+10. **Opt-in visual user-flow walkthrough (rung-5 hook)**: never run journey generation by default on `verify <ID>`. Run `references/journey.md` during `verify <ID>` **only** when the ticket's approved plan (`## Result criteria` or `## Verification plan`) requests a visual user-flow walkthrough or the user explicitly asks alongside `verify <ID>`. Reuse the same rung-5 browser pass so the app is started and walked once, exporting to gitignored `docs/journeys/<slug>/`.
 
 ### 4. Handling gaps or rethink
 

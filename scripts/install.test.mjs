@@ -155,6 +155,23 @@ test('CLI installs to OPENCODE_CONFIG_HOME with all 3 skills and 7 native OpenCo
   assert.deepEqual(readdirSync(join(env.OPENCODE_CONFIG_HOME, 'commands')), ['carapace.md'])
   assert.equal(existsSync(join(env.OPENCODE_CONFIG_HOME, 'skills', 'carapace', 'agents')), false)
 
+  const journeyRoot = join(env.OPENCODE_CONFIG_HOME, 'skills', 'carapace', 'assets', 'journey')
+  for (const rel of [
+    'image.mjs',
+    'layout.mjs',
+    'builder.mjs',
+    'cli.mjs',
+    'journey.test.mjs',
+    'viewer/runtime.js',
+    'viewer/viewer.css',
+    'viewer/mona-sans.woff2',
+  ]) {
+    assert.equal(existsSync(join(journeyRoot, rel)), true, `installed carapace must include assets/journey/${rel}`)
+  }
+  const sourceFont = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'skills/carapace/assets/journey/viewer/mona-sans.woff2'))
+  const installedFont = readFileSync(join(journeyRoot, 'viewer/mona-sans.woff2'))
+  assert.equal(installedFont.equals(sourceFont), true, 'installed mona-sans.woff2 must match source bytes verbatim')
+
   const second = run()
   assert.equal(second.status, 0, second.stderr)
   assert.match(second.stdout, /\[opencode\] carapace at .* already matches this checkout/)

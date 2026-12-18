@@ -3961,3 +3961,101 @@ test('OC-MIGRATE-AND-ENTROPY-AUDIT: lifecycleMigration detects old-contract drif
     assert.equal(res.preflight.hasConflict, false, `${prompt} should not conflict on a migrated repo`)
   }
 })
+
+test('OC-JOURNEY-PLAYBOOK-AND-ROUTING: journey plain-English routing, active-NOW exemption, and capability gating (REQ-JP-2, REQ-JP-5)', () => {
+  const makeRepo = (profile, capabilities = undefined) => {
+    const root = tempRepo()
+    write(
+      root,
+      '.execution-plan-integrity.json',
+      JSON.stringify({
+        schema: 2,
+        canonical: 'docs/execution-plan.md',
+        profile,
+        ...(capabilities ? { capabilities } : {}),
+        completionProofs: { directory: 'docs/execution-proofs' },
+        requiredGlobs: ['docs/**/*.md'],
+        roles: { design: ['docs/plans/*-design.md'] },
+        workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+        agents: { packageManager: 'pnpm' },
+      }),
+    )
+    write(
+      root,
+      'docs/execution-plan.md',
+      [
+        '<!-- execution-role: canonical -->',
+        '# Execution Plan',
+        '',
+        '<!-- execution-register:start -->',
+        '`NOW`: `TICKET-1`',
+        '',
+        '<!-- ordered-queue -->',
+        '| Order | ID | Kind | State | Work | Source or evidence |',
+        '| ---: | --- | --- | --- | --- | --- |',
+        '| 1 | `TICKET-1` | `IMPLEMENTATION` | `NOW` | Active checkout flow task. | Plan |',
+        '<!-- execution-register:end -->',
+      ].join('\n'),
+    )
+    return root
+  }
+
+  // UI-capable repos (fullstack, frontend) allow read-only journey even with active NOW, interrupted proof, and undecided audit
+  for (const profile of ['fullstack', 'frontend']) {
+    const root = makeRepo(profile)
+    // Add an interrupted proof artifact on disk for TICKET-1 to confirm read-only exemption
+    write(root, 'docs/execution-proofs/TICKET-1.json', '{"schema":1,"taskId":"TICKET-1"}\n')
+
+    const withId = readCarapaceStatus({ root, prompt: 'show what you built for TICKET-1' })
+    assert.deepEqual(withId.action, { kind: 'journey', taskId: 'TICKET-1' })
+    assert.equal(withId.preflight.hasConflict, false, `${profile}: journey must not be blocked by active NOW or interrupted step`)
+
+    for (const [prompt, expectedTaskId] of [
+      ['journey TICKET-1', 'TICKET-1'],
+      ['show flow checkout', null],
+      ['show me the user flow for TICKET-1', 'TICKET-1'],
+      ['user flow onboarding', null],
+      ['map the user flow', null],
+      ['show what was built', null],
+      ['journey', null],
+    ]) {
+      const res = readCarapaceStatus({ root, prompt })
+      assert.deepEqual(res.action, { kind: 'journey', taskId: expectedTaskId }, `${profile}: prompt "${prompt}"`)
+      assert.equal(res.preflight.hasConflict, false, `${profile}: prompt "${prompt}" should have no conflict`)
+    }
+
+    // Non-matching prompts mentioning "flow" must NOT be stolen by journey routing
+    assert.equal(readCarapaceStatus({ root, prompt: 'fix the login flow timeout' }).action.kind, 'prompt')
+    assert.equal(readCarapaceStatus({ root, prompt: 'implement checkout flow' }).action.kind, 'prompt')
+    assert.equal(readCarapaceStatus({ root, prompt: 'plan the auth flow' }).action.kind, 'plan')
+    assert.equal(readCarapaceStatus({ root, prompt: 'audit the checkout flow screens' }).action.kind, 'audit')
+  }
+
+  // Non-UI profiles (backend, docs-only) fail closed with capability-disabled naming capabilities.uiAudit and capabilities.devServer
+  for (const profile of ['backend', 'docs-only']) {
+    const root = makeRepo(profile)
+    const blocked = readCarapaceStatus({ root, prompt: 'show what you built for TICKET-1' })
+    assert.deepEqual(blocked.action, { kind: 'journey', taskId: 'TICKET-1' })
+    assert.equal(blocked.preflight.hasConflict, true, `${profile}: journey must be gated by uiAudit/devServer`)
+    assert.equal(blocked.preflight.conflicts.length, 1)
+    assert.equal(blocked.preflight.conflicts[0].kind, 'capability-disabled')
+    assert.match(blocked.preflight.conflicts[0].message, /capabilities\.uiAudit/)
+    assert.match(blocked.preflight.conflicts[0].message, /capabilities\.devServer/)
+
+    const bypassed = readCarapaceStatus({ root, prompt: 'proceed without capability: show what you built for TICKET-1' })
+    assert.deepEqual(bypassed.action, { kind: 'journey', taskId: 'TICKET-1' })
+    assert.equal(bypassed.preflight.hasConflict, false, `${profile}: explicit capability bypass must clear conflict`)
+  }
+
+  // Custom profile with devServer enabled (even if uiAudit is false) permits journey
+  const customRoot = makeRepo('custom', {
+    uiAudit: false,
+    nonUiAudit: true,
+    fanoutWorktrees: false,
+    devServer: true,
+    testGates: true,
+  })
+  const customRes = readCarapaceStatus({ root: customRoot, prompt: 'show flow checkout' })
+  assert.deepEqual(customRes.action, { kind: 'journey', taskId: null })
+  assert.equal(customRes.preflight.hasConflict, false)
+})

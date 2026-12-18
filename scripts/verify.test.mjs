@@ -29,13 +29,14 @@ function bufferStream() {
   }
 }
 
-test('JS_TEST_SUITES covers all 9 existing suites plus scripts/verify.test.mjs and every file exists', () => {
+test('JS_TEST_SUITES covers all existing suites plus scripts/verify.test.mjs and journey.test.mjs and every file exists', () => {
   const expected = [
     'scripts/install.test.mjs',
     'scripts/verify.test.mjs',
     'skills/app-slop-audit/assets/checker/records.test.mjs',
     'skills/app-slop-audit/assets/fanout/fanout.test.mjs',
     'skills/app-slop-audit/scripts/install.test.mjs',
+    'skills/carapace/assets/journey/journey.test.mjs',
     'skills/carapace/assets/status.test.mjs',
     'skills/carapace/references.test.mjs',
     'skills/execution-plan-integrity/assets/checker/execution-register.test.mjs',

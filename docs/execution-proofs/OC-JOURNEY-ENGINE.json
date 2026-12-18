@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "taskId": "OC-JOURNEY-ENGINE",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-JE-1",
+      "statement": "Port zero-dependency Node.js journey engine and static viewer runtime into `skills/carapace/assets/journey/`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-ENGINE-design.md",
+        "anchor": "REQ-JE-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/journey/image.mjs",
+          "symbol": "computePngLqip"
+        },
+        {
+          "path": "skills/carapace/assets/journey/layout.mjs",
+          "symbol": "layoutJourney"
+        },
+        {
+          "path": "skills/carapace/assets/journey/builder.mjs",
+          "symbol": "buildJourney"
+        },
+        {
+          "path": "skills/carapace/assets/journey/viewer/runtime.js",
+          "symbol": "mountJourney"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/journey/journey.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JE-2",
+      "statement": "Adapt `layout.mjs`, `builder.mjs`, and `viewer/runtime.js` for single-theme and dual-theme captures",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-ENGINE-design.md",
+        "anchor": "REQ-JE-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/journey/layout.mjs",
+          "symbol": "hydrateScreens"
+        },
+        {
+          "path": "skills/carapace/assets/journey/layout.mjs",
+          "symbol": "estimateScreenHeight"
+        },
+        {
+          "path": "skills/carapace/assets/journey/builder.mjs",
+          "symbol": "availableThemes"
+        },
+        {
+          "path": "skills/carapace/assets/journey/viewer/runtime.js",
+          "symbol": "dualTheme"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/journey/journey.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JE-3",
+      "statement": "Trim `cli.mjs` to `layout`, `validate`, `build`, and `--inspect`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-ENGINE-design.md",
+        "anchor": "REQ-JE-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/journey/cli.mjs",
+          "symbol": "runCli"
+        },
+        {
+          "path": "skills/carapace/assets/journey/cli.mjs",
+          "symbol": "runLayout"
+        },
+        {
+          "path": "skills/carapace/assets/journey/cli.mjs",
+          "symbol": "runValidate"
+        },
+        {
+          "path": "skills/carapace/assets/journey/cli.mjs",
+          "symbol": "runBuild"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/journey/journey.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JE-4",
+      "statement": "Add automated tests, wire into `scripts/verify.mjs`, and verify OpenCode temp-dir install",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-ENGINE-design.md",
+        "anchor": "REQ-JE-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/journey/journey.test.mjs",
+          "symbol": "runBuiltViewerInSandbox"
+        },
+        {
+          "path": "scripts/verify.mjs",
+          "symbol": "skills/carapace/assets/journey/journey.test.mjs"
+        },
+        {
+          "path": "scripts/verify.test.mjs",
+          "symbol": "skills/carapace/assets/journey/journey.test.mjs"
+        },
+        {
+          "path": "scripts/install.test.mjs",
+          "symbol": "assets/journey/"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs scripts/verify.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        },
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-JOURNEY-ENGINE-design.md",
+    "scripts/install.test.mjs",
+    "scripts/verify.mjs",
+    "scripts/verify.test.mjs",
+    "skills/carapace/assets/journey/builder.mjs",
+    "skills/carapace/assets/journey/cli.mjs",
+    "skills/carapace/assets/journey/image.mjs",
+    "skills/carapace/assets/journey/journey.test.mjs",
+    "skills/carapace/assets/journey/layout.mjs",
+    "skills/carapace/assets/journey/viewer/mona-sans.woff2",
+    "skills/carapace/assets/journey/viewer/runtime.js",
+    "skills/carapace/assets/journey/viewer/viewer.css"
+  ],
+  "integration": [
+    {
+      "entryPoint": "node skills/carapace/assets/journey/cli.mjs layout <spec.json> -o <journey.json> --build <dir>",
+      "implementation": "skills/carapace/assets/journey/builder.mjs#buildJourney",
+      "consumer": "skills/carapace/assets/journey/viewer/runtime.js#mountJourney"
+    },
+    {
+      "entryPoint": "node scripts/install.mjs (OPENCODE_CONFIG_HOME temp-dir install)",
+      "implementation": "scripts/install.mjs#collectCheckoutSkills",
+      "consumer": "scripts/install.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "validateJourney and layoutJourney fail closed on missing files, path traversal, absolute paths, external URLs, escaping symlinks, SHA-256 checksum mismatches, empty variants, unknown theme keys, and missing/mismatched provenance.theme; trimmed cli.mjs rejects init, install-skill, and preview with exit code 1",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/journey/journey.test.mjs",
+      "evidence": "All 5 journey.test.mjs test cases passed, including negative validation/layout/CLI refusal assertions and VM sandbox DOM execution proving light-only and dark-only builds hide .theme-switch while dual-theme builds render and toggle .theme-switch",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "Python scripts (build.py, layout.py), sync-runtime.mjs, Shadow DOM Web Component, npm exports, and site/ demo were not ported.",
+    "scripts/install.mjs, skills/execution-plan-integrity/, skills/app-slop-audit/, and agents/carapace-*.md were not modified; no live install or git commit was run."
+  ],
+  "closedRow": "| 27 | `OC-JOURNEY-ENGINE` | `IMPLEMENTATION` | `NOW` | Port zero-dependency Node.js journey engine (`image.mjs`, `layout.mjs`, `builder.mjs`, trimmed `cli.mjs`) and static viewer runtime (`runtime.js`, `viewer.css`, `mona-sans.woff2`) into `skills/carapace/assets/journey/` with single-theme and dual-theme support, unit/falsification tests in `journey.test.mjs`, `scripts/verify.mjs` wiring, and temp-dir install test. | `D-UI-JOURNEY-REVIEW`; `docs/plans/OC-JOURNEY-ENGINE-design.md` (`REQ-JE-1`..`REQ-JE-4`). |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline).",
+    "Recorded deviation in docs/plans/OC-JOURNEY-ENGINE-design.md for updating scripts/verify.test.mjs to include skills/carapace/assets/journey/journey.test.mjs in JS_TEST_SUITES."
+  ]
+}

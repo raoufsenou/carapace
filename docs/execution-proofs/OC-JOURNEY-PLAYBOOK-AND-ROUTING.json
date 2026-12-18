@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "taskId": "OC-JOURNEY-PLAYBOOK-AND-ROUTING",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-JP-1",
+      "statement": "Add concise on-demand `skills/carapace/references/journey.md`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+        "anchor": "REQ-JP-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/journey.md",
+          "symbol": "docs/journeys/<slug>/"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JP-2",
+      "statement": "Wire read-only plain-English `journey` routing with capability gating in `prompt.mjs`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+        "anchor": "REQ-JP-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "JOURNEY_ACTION_RE"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'journey'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "extractFallbackTaskId"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JP-3",
+      "statement": "Wire `SKILL.md`, `help.md`, and opt-in rung-5 hook in `verify.md`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+        "anchor": "REQ-JP-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "references/journey.md"
+        },
+        {
+          "path": "skills/carapace/references/help.md",
+          "symbol": "/carapace show flow <scope or ID>"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "Opt-in visual user-flow walkthrough (rung-5 hook)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JP-4",
+      "statement": "Cherry-pick 3 missing UI checks into `app-slop-audit/references/ui.md` while keeping `audit` decoupled",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+        "anchor": "REQ-JP-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Titled scrolling"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Partial-load control feedback"
+        },
+        {
+          "path": "skills/app-slop-audit/references/ui.md",
+          "symbol": "Hovered cursor semantics"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-JP-5",
+      "statement": "Add unit and contract test coverage and pass `scripts/verify.mjs`",
+      "source": {
+        "path": "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+        "anchor": "REQ-JP-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "OC-JOURNEY-PLAYBOOK-AND-ROUTING"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-JOURNEY-PLAYBOOK-AND-ROUTING"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        },
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md",
+    "skills/app-slop-audit/references/ui.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/help.md",
+    "skills/carapace/references/journey.md",
+    "skills/carapace/references/verify.md"
+  ],
+  "integration": [
+    {
+      "entryPoint": "status.mjs --json --prompt \"show what you built for TICKET-1\"",
+      "implementation": "skills/carapace/assets/prompt.mjs#kind: 'journey'",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    },
+    {
+      "entryPoint": "skills/carapace/SKILL.md plain-English trigger -> references/journey.md",
+      "implementation": "skills/carapace/references/journey.md#docs/journeys/<slug>/",
+      "consumer": "skills/carapace/references.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "journey prompts fail closed with capability-disabled naming capabilities.uiAudit and capabilities.devServer on backend/docs-only profiles, allow read-only execution despite active NOW or interrupted proofs on fullstack/frontend profiles, and never steal unrelated prompts mentioning flow",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+      "evidence": "status.test.mjs verified fullstack/frontend exemption, backend/docs-only capability-disabled conflict + bypass, custom devServer allowance, and non-matching flow prompts; references.test.mjs verified journey.md, SKILL.md (130 lines <= 160), help.md, verify.md opt-in hook, and 3 UI audit checks with decoupled report.md (43/43 passed)",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No standalone slash command or new capability key in .execution-plan-integrity.json was added.",
+    "skills/app-slop-audit/assets/checker/ and report.md/review.html were untouched; journey generation remains strictly opt-in and decoupled from /carapace audit.",
+    "No live scripts/install.mjs invocation or unauthorized git commit was performed."
+  ],
+  "closedRow": "| 28 | `OC-JOURNEY-PLAYBOOK-AND-ROUTING` | `IMPLEMENTATION` | `NOW` | Add on-demand `references/journey.md` (flow mapping, reuse-first captures, gitignored `docs/journeys/<slug>/`), wire read-only capability-gated `journey` routing in `prompt.mjs`, update `SKILL.md` (`<= 160` lines), `help.md`, and opt-in rung-5 hook in `verify.md`, cherry-pick 3 UI checks into `app-slop-audit/references/ui.md`, and add unit/contract tests. | `D-UI-JOURNEY-REVIEW`; `docs/plans/OC-JOURNEY-PLAYBOOK-AND-ROUTING-design.md` (`REQ-JP-1`..`REQ-JP-5`). |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline)."
+  ]
+}
