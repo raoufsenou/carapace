@@ -1,6 +1,6 @@
 # Setup and migration
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
 
 ## Mode 1: Setup & Migration — State-Driven Repository Onboarding & Upgrade (`/carapace setup`, `/carapace migrate`)
 
@@ -8,7 +8,7 @@ Use when onboarding or upgrading a repository's `execution-plan-integrity` and `
 
 ### State 1A — Greenfield / Uninitialized Repo (No `.execution-plan-integrity.json` and no existing plan/audit docs)
 Do not invent bloated docs (`SPEC.md`, `filemap.md`); set up only the exact `execution-plan-integrity` and `app-slop-audit` contracts:
-1. Check existing files, `git status`, and `appProfile` (`suggestedProfile`, `hasUi`, `hasNonUiCode`, `hasDevServer`, `hasTests`) from `node <carapace-skill-path>/assets/status.mjs --root <repo> --json`. If not yet a git repository and the user asked to initialize the project, run `git init` and create a `.gitignore` that includes `node_modules/`, build artifacts, `.env*`, and `docs/audit/*/*/reports/`.
+1. Check existing files, `git status`, and `appProfile` (`suggestedProfile`, `hasUi`, `hasNonUiCode`, `hasDevServer`, `hasTests`) from `node <carapace-skill-path>/assets/status.mjs --root <repo> --json`. If not yet a git repository and the user asked to initialize the project, run `git init` and create a `.gitignore` that includes `node_modules/`, build artifacts, `.env*`, `.worktree/`, and `docs/audit/*/*/reports/`.
 2. Write `.execution-plan-integrity.json` (schema 2; published JSON Schema at `skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json`) at the root:
    ```json
    {

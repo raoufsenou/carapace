@@ -1,6 +1,6 @@
 # Ticket planning and plan revisions
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
 
 ## Mode: Plan (`/carapace plan <ID>`)
 
@@ -74,7 +74,7 @@ None yet.
 ### 3. Discussion vs. yolo approval
 
 - **Discuss mode (`gate.yolo === false`, default or `--discuss`)**:
-  - Present the plan and walk through its decisions with the maintainer one at a time.
+  - Present the plan and walk through its decisions with the maintainer in plain text (numbered options with `1. ... (Recommended)` first; never invoke modal question prompts).
   - Wait for the maintainer to approve, amend, or reject.
   - On approval, update the plan document: set `Phase: approved`, `Approval: maintainer (YYYY-MM-DD)`, and `Locked YYYY-MM-DD`, insert or update the canonical register row if needed, and verify with `check-execution-plan.mjs --root <repo>` and `status.mjs --json` (confirming `requirements.status === "LOCKED"` and `ticketPlan.phase === "approved"`).
 - **Yolo mode (`gate.yolo === true`, via `--yolo` or `workflow.yolo: true`)**:

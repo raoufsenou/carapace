@@ -1,8 +1,8 @@
 # Agent customization
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
 
-Repositories can tune per-tier Claude Code `effort` levels, declare their package manager, and append repository-specific worker rules without editing Carapace's installed agent files. Model inheritance (`D-MODEL-INHERIT`) stays non-negotiable: per-tier `model` overrides are forbidden.
+Repositories can declare their package manager, append repository-specific worker rules, and keep optional tier metadata without editing Carapace's installed OpenCode agent files. Model inheritance (`D-MODEL-INHERIT`) stays non-negotiable for all six standard `carapace-*` agents: per-tier `model` overrides are forbidden.
 
 ## Where the config lives
 
@@ -34,9 +34,9 @@ Add an optional `"agents"` object to the repository's `.execution-plan-integrity
 
 When `"agents"` or any subfield is omitted, repositories keep backward-compatible built-in defaults (`packageManager: null`, `extraRules: []`, and the default tier efforts below). Editing `"agents"` does **not** raise an `uncommitted-capability-change` preflight conflict (that check stays scoped to `profile` and `capabilities`).
 
-## Tiers and default `effort`
+## Tiers and schema-validated `effort`
 
-Allowed `effort` values are strictly `low`, `medium`, `high`, `xhigh`, and `max`. `"inherit"` is rejected by both schema and checker, and any `model` key inside `agents.tiers.<tier>` is rejected (`D-MODEL-INHERIT`).
+Allowed `effort` values in `.execution-plan-integrity.json` are strictly `low`, `medium`, `high`, `xhigh`, and `max`. `"inherit"` is rejected by both schema and checker, and any `model` key inside `agents.tiers.<tier>` is rejected (`D-MODEL-INHERIT`). OpenCode does not take a per-spawn `effort` parameter, so OpenCode ignores `effort` while still validating the config block and injecting `packageManager` and `extraRules`.
 
 | Tier | Agent | Default `effort` |
 | --- | --- | --- |
@@ -57,20 +57,16 @@ Allowed `effort` values are strictly `low`, `medium`, `high`, `xhigh`, and `max`
 
 `status.mjs --json` falls back to built-in defaults for missing or malformed `agents` entries so inspection never crashes, while `status.mjs --check` (`check-execution-plan.mjs`) strictly rejects invalid `agents` keys, tier names, effort values, blank `packageManager`, or blank/non-string `extraRules`.
 
-## Orchestrator spawn and worker brief contract
+## Orchestrator spawn and worker brief contract (OpenCode)
 
-1. **Preserve `D-MODEL-INHERIT` in every harness**: Always omit `model` on every `carapace:*` spawn (`carapace-advisor` and all five worker tiers). Never pass `sonnet`, `opus`, `haiku`, `fable`, `inherit`, or any other `model` override.
-2. **Pass config-driven `effort` in Claude Code only**: Before spawning any of the six tiers (`advisor`, `light`, `medium`, `careful`, `heavy`, `fable`) via Claude Code's `Agent` tool, read `agents.tiers.<tier>.effort` from `status.mjs --json` and pass that exact value as `effort`. Never guess or improvise `effort` ad-hoc.
-3. **Cross-harness scope**: `effort` applies **only in Claude Code**. Codex, Cursor, and OpenCode ignore `effort` (do not pass an effort override there), while still receiving `agents.packageManager` and `agents.extraRules` in delegated worker briefs. agy follows the same rule: it ignores `effort` and still receives those brief fields.
-4. **Inject repo conventions into every worker brief (all harnesses)**:
+1. **Preserve `D-MODEL-INHERIT`**: Always omit `model` on every standard `carapace-*` spawn (`carapace-advisor` and all five worker tiers) via OpenCode's `subagent` tool so the child inherits the orchestrator session's live model.
+2. **Background notification lifecycle**: OpenCode `subagent` calls run in the background and deliver `<background-result>` notifications when idle. Never poll or sleep waiting for a worker.
+3. **Inject repo conventions into every worker brief**:
    - When `agents.packageManager` is non-null, state it in the worker brief so the worker uses that package manager exclusively. When `agents.packageManager` is `null`, follow the repository's existing lockfile or instructions rather than assuming a hardcoded package manager.
    - When `agents.extraRules` is non-empty, include every rule verbatim in the worker brief.
-
-5. **Inline mode bypasses this contract entirely (default)**: when `status.mjs --json` reports `gate.inline: true` (the default, or forced with `--inline` over `workflow.inline: false`), spawn no `carapace-advisor` or `carapace-*` worker in any harness. Pass `--delegate` (or set `workflow.inline: false`) to opt into delegated subagent execution. In inline mode the orchestrator applies the chosen tier's brief and rules itself, so `effort`, model inheritance on a spawn, and delegated brief fields are irrelevant; `agents.packageManager` and `agents.extraRules` still govern the orchestrator's own work. Proofs, checkers, verification gates, and the no-commit-without-authorization rule do not change.
+4. **Inline mode bypasses this contract entirely (default)**: when `status.mjs --json` reports `gate.inline: true` (the default, or forced with `--inline` over `workflow.inline: false`), spawn no `carapace-advisor` or `carapace-*` worker. Pass `--delegate` (or set `workflow.inline: false`) to opt into delegated subagent execution. In inline mode `agents.packageManager` and `agents.extraRules` still govern the orchestrator's own work, and proofs, checkers, verification gates, and the no-commit-without-authorization rule do not change.
 
 ## What stays static in `agents/carapace-*.md`
 
-- Static agent registration (`name`, `description`) and `model: inherit` frontmatter (`D-MODEL-INHERIT`) with no frontmatter `effort:` field.
-- Mechanical security boundaries: Claude Code `tools:` allowlists excluding `Agent`, and install-time OpenCode V2 `permissions` denying `subagent` (and `edit` on `carapace-advisor`).
-- Core role descriptions, `execution-plan-integrity` / `app-slop-audit` proof rules, and `mcp__carapace__step` fail-closed progress reporting.
-
+- Source defs keep `name`, `description`, and `model: inherit` frontmatter (`D-MODEL-INHERIT`) with no frontmatter `effort:` field.
+- At OpenCode install time (`scripts/install.mjs`), each agent is transformed to OpenCode V2 form: `name`, `model`, and `tools` are stripped, `mode: subagent` is added, and V2 `permissions` deny `subagent` on all five workers (and deny both `edit` and `subagent` on `carapace-advisor`).

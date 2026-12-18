@@ -1,6 +1,6 @@
 # Ticket verification and closure
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
 
 ## Mode: Verify Ticket (`/carapace verify <ID>`)
 
@@ -17,7 +17,7 @@ Run `status.mjs --root <repo> --json --prompt "verify <ID>"` first.
 
 ### 2. Independence rule
 
-- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Follow `D-MODEL-INHERIT` (omit `model`), pass `agents.tiers.<tier>.effort` in Claude Code only, and inject `agents.packageManager` and `agents.extraRules` across all harnesses.
+- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Follow `D-MODEL-INHERIT` (omit `model` on standard spawns) and inject `agents.packageManager` and `agents.extraRules`.
 - **Inline mode (`gate.inline === true`, default or `--inline`)**: spawn no agent. Build the verification checklist **strictly from the plan document and the actual `git diff` / source files** — never from the execution summary — and explicitly state `self-verified (inline)` in the verification report.
 
 ### 3. Verification checklist

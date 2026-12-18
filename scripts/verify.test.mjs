@@ -51,21 +51,16 @@ test('JS_TEST_SUITES covers all 9 existing suites plus scripts/verify.test.mjs a
   assert.ok(pkg.scripts.test.includes('tests/config.test.mjs'))
 })
 
-test('buildVerificationSteps includes js tests, validate, live-tools guard, execution-plan checker, and claude plugin test', () => {
+test('buildVerificationSteps includes js tests, validate, and execution-plan checker', () => {
   const steps = buildVerificationSteps('/repo')
   assert.deepEqual(steps.map((step) => step.name), [
     'js-tests',
     'execution-plan-integrity-validate',
-    'live-tools-guard',
     'execution-plan-check',
-    'claude-plugin-test',
   ])
   assert.deepEqual(steps[0].args, ['--test', ...JS_TEST_SUITES])
   assert.deepEqual(steps[1].args, ['skills/execution-plan-integrity/scripts/validate.mjs'])
-  assert.deepEqual(steps[2].args, ['scripts/check-live-tools-guard.mjs'])
-  assert.deepEqual(steps[3].args, ['skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs', '--root', '/repo'])
-  assert.equal(steps[4].command, 'claude')
-  assert.deepEqual(steps[4].args, ['plugin', 'test', '.'])
+  assert.deepEqual(steps[2].args, ['skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs', '--root', '/repo'])
 })
 
 test('runVerification exits 0 for a passing temporary test file and 1 for a failing assertion', () => {

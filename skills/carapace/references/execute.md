@@ -1,6 +1,6 @@
 # Ticket execution
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
 
 ## Mode: Execute (`/carapace execute <ID>`)
 
@@ -19,7 +19,7 @@ Before full implementation, inspect `## Assumptions` in the plan document. For a
 ### 3. Implement against the plan
 
 - **Inline execution (`gate.inline === true`, default or `--inline`)**: spawn no `carapace-*` agent. Apply the appropriate tier's discipline yourself in the orchestrator context, honoring `agents.packageManager` (when set) and `agents.extraRules` (when non-empty).
-- **Delegated execution (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: spawn the chosen `carapace-*` worker using the harness's delegation rules (`D-MODEL-INHERIT`: omit `model` on every spawn; pass `agents.tiers.<tier>.effort` in Claude Code only; inject `agents.packageManager` and `agents.extraRules` across Claude Code, Codex, Cursor, and OpenCode, and agy). Instruct the worker not to edit `docs/execution-plan.md` and not to mark the ticket `DONE`.
+- **Delegated execution (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: spawn the chosen `carapace-*` worker via OpenCode's `subagent` tool (`D-MODEL-INHERIT`: omit `model` on every standard spawn; inject `agents.packageManager` and `agents.extraRules`). Instruct the worker not to edit `docs/execution-plan.md` and not to mark the ticket `DONE`.
 
 ### 4. Deviations and the discovery classification rule
 

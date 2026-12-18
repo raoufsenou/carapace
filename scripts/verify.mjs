@@ -34,21 +34,9 @@ export function buildVerificationSteps(root = REPO_ROOT) {
       cwd: root,
     },
     {
-      name: 'live-tools-guard',
-      command: process.execPath,
-      args: ['scripts/check-live-tools-guard.mjs'],
-      cwd: root,
-    },
-    {
       name: 'execution-plan-check',
       command: process.execPath,
       args: ['skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs', '--root', root],
-      cwd: root,
-    },
-    {
-      name: 'claude-plugin-test',
-      command: 'claude',
-      args: ['plugin', 'test', '.'],
       cwd: root,
     },
   ]

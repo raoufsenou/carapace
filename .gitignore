@@ -14,3 +14,6 @@ node_modules/
 
 # Generated audit report assets
 docs/audit/*/*/reports/
+
+# Local git worktrees
+.worktree/

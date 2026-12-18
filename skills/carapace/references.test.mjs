@@ -27,6 +27,25 @@ test('every workflow reference in SKILL.md resolves one level deep', () => {
   assert.ok(skill.split('\n').length < 500, 'SKILL.md must stay under 500 lines')
 })
 
+test('SKILL.md and references are OpenCode-native: no Claude/Codex/Cursor/agy clutter, plain-text menus, and .worktree/ paths (REQ-OFC-3, REQ-OFC-4)', () => {
+  for (const forbidden of ['mcp__carapace__progress', 'mcp__carapace__step', 'TodoWrite', 'update_plan', 'run_workflow', 'ToolSearch', 'Broken-present']) {
+    assert.equal(skill.includes(forbidden), false, `SKILL.md must not reference non-OpenCode tool/term: ${forbidden}`)
+  }
+  assert.doesNotMatch(skill, /\bagy\b/i, 'SKILL.md must not reference agy')
+  assert.match(skill, /plain-text numbered options/i)
+  assert.match(skill, /Never invoke modal UI question prompts/i)
+  assert.match(skill, /\.worktree\/<name>/)
+
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
+  const plan = readFileSync(join(here, 'references/plan.md'), 'utf8')
+  const decide = readFileSync(join(here, 'references/decide.md'), 'utf8')
+  assert.match(run, /\.worktree\//)
+  assert.match(setup, /\.worktree\//)
+  assert.match(plan, /plain text/i)
+  assert.match(decide, /plain text/i)
+})
+
 test('setup.md instructs proposing an initial profile from appProfile without silent writes (REQ-RW-12)', () => {
   const setup = readFileSync(join(here, 'references/setup.md'), 'utf8')
   assert.match(setup, /appProfile/)
@@ -59,7 +78,7 @@ test('capabilities.md names the published JSON Schema, all keys/profiles, drift 
   assert.match(capabilities, /no persisted sidecar state file/i)
 })
 
-test('agents.md, SKILL.md, run.md, and audit.md enforce config-driven effort, D-MODEL-INHERIT, and cross-harness scope (REQ-AC-4)', () => {
+test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and OpenCode worker conventions', () => {
   const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
   const run = readFileSync(join(here, 'references/run.md'), 'utf8')
   const audit = readFileSync(join(here, 'references/audit.md'), 'utf8')
@@ -72,8 +91,7 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce config-driven effort, D-
     const defaultEffort = DEFAULT_AGENT_EFFORTS[tier]
     const rowPattern = new RegExp(`\\|\\s*\`${tier}\`\\s*\\|\\s*\`carapace-${tier}\`\\s*\\|\\s*\`${defaultEffort}\`\\s*\\|`)
     assert.match(agents, rowPattern, `agents.md must document tier ${tier} with default effort ${defaultEffort}`)
-    const runRowPattern = new RegExp(`\\|\\s*\`carapace-${tier}\`\\s*\\|\\s*\`${defaultEffort}\`\\s*\\|`)
-    assert.match(run, runRowPattern, `run.md must document carapace-${tier} with default effort ${defaultEffort}`)
+    assert.ok(run.includes(`\`carapace-${tier}\``), `run.md must document carapace-${tier}`)
   }
   for (const level of AGENT_EFFORT_LEVELS) {
     assert.ok(agents.includes(`\`${level}\``), `agents.md must document effort level ${level}`)
@@ -88,15 +106,12 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce config-driven effort, D-
     ['references/run.md', run],
     ['references/audit.md', audit],
   ]) {
-    assert.match(doc, /omit.*`model`|no `model` parameter|never pass a model override/i, `${label} must preserve D-MODEL-INHERIT model ban`)
-    assert.ok(doc.includes('agents.tiers.<tier>.effort'), `${label} must reference agents.tiers.<tier>.effort`)
+    assert.match(doc, /omit.*`model`|never pass a model override/i, `${label} must preserve D-MODEL-INHERIT model ban`)
     assert.ok(doc.includes('agents.packageManager'), `${label} must reference agents.packageManager`)
     assert.ok(doc.includes('agents.extraRules'), `${label} must reference agents.extraRules`)
-    assert.match(doc, /Claude Code/i, `${label} must name Claude Code effort scope`)
-    assert.match(doc, /Codex, Cursor, and OpenCode/i, `${label} must state Codex, Cursor, and OpenCode scope`)
+    assert.match(doc, /OpenCode/i, `${label} must describe OpenCode delegation`)
   }
 
-  assert.doesNotMatch(run, /model\/effort override/i, 'run.md must not ban config-driven effort')
   assert.doesNotMatch(skill, /Always use `pnpm`/i, 'SKILL.md must not hardcode Always use `pnpm`')
 })
 

@@ -1,0 +1,214 @@
+{
+  "schema": 1,
+  "taskId": "OC-FIRST-INSTALL-CLEANUP",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "supersedes": [
+    "OC-DOCS"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-OFC-1",
+      "statement": "OpenCode is the default and primary install target in scripts/install.mjs",
+      "source": {
+        "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+        "anchor": "REQ-OFC-1"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "const DEFAULT_TARGET_NAMES = ['opencode']"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "const USAGE = 'Usage: node scripts/install.mjs [--replace] [--target opencode|all]'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OFC-2",
+      "statement": "Root verification floor passes cleanly without Claude plugin dependencies",
+      "source": {
+        "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+        "anchor": "REQ-OFC-2"
+      },
+      "evidence": [
+        {
+          "path": "scripts/verify.mjs",
+          "symbol": "export function buildVerificationSteps(root = REPO_ROOT) {"
+        },
+        {
+          "path": "scripts/verify.test.mjs",
+          "symbol": "test('buildVerificationSteps includes js tests, validate, and execution-plan checker'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OFC-3",
+      "statement": "Strip non-OpenCode harness clutter from Carapace playbooks and agents",
+      "source": {
+        "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+        "anchor": "REQ-OFC-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "### OpenCode delegation mechanics (`--delegate` or `workflow.inline: false`)"
+        },
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "## Orchestrator spawn and worker brief contract (OpenCode)"
+        },
+        {
+          "path": "agents/carapace-careful.md",
+          "symbol": "tools: Read, Write, Edit, Bash, Glob, Grep"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OFC-4",
+      "statement": "Plain-text numbered menus (never modal question prompts) and .worktree/ paths",
+      "source": {
+        "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+        "anchor": "REQ-OFC-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "4. **Interactive menus (plain text only)**:"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "3. **Create and prepare worktrees inside `.worktree/`**:"
+        },
+        {
+          "path": ".gitignore",
+          "symbol": ".worktree/"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OFC-5",
+      "statement": "Closure proof cleanly supersedes deleted Claude-manifest evidence",
+      "source": {
+        "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+        "anchor": "REQ-OFC-5"
+      },
+      "evidence": [
+        {
+          "path": "README.md",
+          "symbol": "## Install for OpenCode"
+        },
+        {
+          "path": "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+          "symbol": "### REQ-OFC-5"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "scripts/install.mjs",
+    "scripts/install.test.mjs",
+    "scripts/verify.mjs",
+    "scripts/verify.test.mjs",
+    ".gitignore",
+    "agents/carapace-careful.md",
+    "agents/carapace-fable.md",
+    "agents/carapace-heavy.md",
+    "agents/carapace-medium.md",
+    "agents/carapace-light.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/audit.md",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/execute.md",
+    "skills/carapace/references/verify.md",
+    "skills/carapace/references/decide.md",
+    "skills/carapace/references/setup.md",
+    "skills/carapace/references.test.mjs",
+    "README.md",
+    "docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/OC-FIRST-INSTALL-CLEANUP.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "node scripts/install.mjs",
+      "implementation": "scripts/install.mjs#export function install({",
+      "consumer": "scripts/install.test.mjs#CLI defaults to OpenCode using OPENCODE_CONFIG_HOME without requiring .claude-plugin/plugin.json"
+    },
+    {
+      "entryPoint": "node scripts/verify.mjs",
+      "implementation": "scripts/verify.mjs#export function buildVerificationSteps(root = REPO_ROOT) {",
+      "consumer": "scripts/verify.test.mjs#buildVerificationSteps includes js tests, validate, and execution-plan checker"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Unknown or non-OpenCode targets and missing OPENCODE_BODY_REPLACEMENTS phrases fail loudly without mutating disk.",
+      "kind": "test",
+      "evidence": "scripts/install.test.mjs asserts commandPlan rejects --target claude/--target vscode and toOpenCodeAgents throws on unmatched OPENCODE_BODY_REPLACEMENTS.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Non-OpenCode harness references (mcp__carapace__progress, mcp__carapace__step, TodoWrite, update_plan, agy) are absent from SKILL.md and agents.",
+      "kind": "test",
+      "evidence": "skills/carapace/references.test.mjs and scripts/install.test.mjs fail if any forbidden Claude/Codex/Cursor/agy token reappears.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No live install or replace was run against real user home directories; installer tests ran in temporary directories only."
+  ],
+  "closedRow": "| 17 | `OC-FIRST-INSTALL-CLEANUP` | `IMPLEMENTATION` | `NOW` | Make OpenCode the default/primary target in `scripts/install.mjs`, update `scripts/verify.mjs` to pass without `.claude-plugin/`, strip Claude/Codex/Cursor/agy noise from `skills/carapace/` and `agents/`, keep plain-text numbered menus (no modal `question` tool), align worktrees to `.worktree/<name>`, and supersede `OC-DOCS` removed-manifest evidence on close. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/OC-FIRST-INSTALL-CLEANUP-design.md` (`REQ-OFC-1`..`REQ-OFC-5`). |",
+  "notes": [
+    "Self-verified (inline): no subagents spawned; every requirement, diff, and test suite verified directly.",
+    "Supersedes OC-DOCS because .claude-plugin/plugin.json was intentionally removed on the OpenCode-only branch."
+  ]
+}
