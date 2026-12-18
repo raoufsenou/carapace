@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "taskId": "OC-PANEL-CONFIG",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-18",
+  "requirements": [
+    {
+      "id": "REQ-OPC-1",
+      "statement": "Preserve D-MODEL-INHERIT for all six standard carapace-* agents",
+      "source": {
+        "path": "docs/plans/OC-PANEL-CONFIG-design.md",
+        "anchor": "REQ-OPC-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "if (key !== 'effort') throw new Error(`Unknown key in agents.tiers.${tier}: ${key}`)"
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+          "symbol": "\"agentTierConfig\""
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OPC-2",
+      "statement": "Add optional agents.panel config with strict schema and checker validation",
+      "source": {
+        "path": "docs/plans/OC-PANEL-CONFIG-design.md",
+        "anchor": "REQ-OPC-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+          "symbol": "\"agentPanelConfig\""
+        },
+        {
+          "path": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+          "symbol": "export const OPENCODE_MODEL_REF_PATTERN ="
+        },
+        {
+          "path": "skills/execution-plan-integrity/scripts/artifact.mjs",
+          "symbol": "export const ARTIFACT_SHA256 = Object.freeze({"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/execution-plan-integrity/tests/config.test.mjs && node skills/execution-plan-integrity/scripts/validate.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OPC-3",
+      "statement": "Expose resolved panel config in status.mjs --json",
+      "source": {
+        "path": "docs/plans/OC-PANEL-CONFIG-design.md",
+        "anchor": "REQ-OPC-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/config.mjs",
+          "symbol": "export function resolveAgents(config) {"
+        },
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "// REQ-OPC-3 & REQ-OPC-4: agents.panel resolution"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "REQ-OPC-4",
+      "statement": "Document opt-in multi-model panel behavior in agents.md and verify.md",
+      "source": {
+        "path": "docs/plans/OC-PANEL-CONFIG-design.md",
+        "anchor": "REQ-OPC-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "## Opt-in multi-model adversarial review panel (`agents.panel.challengeModels`)"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "Opt-in multi-model review panel (`agents.panel.challengeModels`)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-18"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "skills/execution-plan-integrity/assets/execution-plan-integrity.schema.json",
+    "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+    "skills/execution-plan-integrity/scripts/artifact.mjs",
+    "skills/execution-plan-integrity/tests/config.test.mjs",
+    "skills/carapace/assets/config.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/verify.md",
+    "skills/carapace/references.test.mjs",
+    "docs/plans/OC-PANEL-CONFIG-design.md",
+    "docs/execution-plan.md",
+    "docs/execution-proofs/OC-PANEL-CONFIG.json"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/assets/status.mjs --json",
+      "implementation": "skills/carapace/assets/config.mjs#export function resolveAgents(config) {",
+      "consumer": "skills/carapace/assets/status.test.mjs#// REQ-OPC-3 & REQ-OPC-4: agents.panel resolution"
+    },
+    {
+      "entryPoint": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs",
+      "implementation": "skills/execution-plan-integrity/assets/checker/check-execution-plan.mjs#function readAgents(config) {",
+      "consumer": "skills/execution-plan-integrity/tests/config.test.mjs#agents.panel schema and checker validation stay in strict parity"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Per-tier model overrides on all six standard tiers and malformed agents.panel.challengeModels entries (missing slash, blank, whitespace, unknown panel keys) are rejected by both JSON Schema and check-execution-plan.mjs.",
+      "kind": "test",
+      "evidence": "skills/execution-plan-integrity/tests/config.test.mjs asserts schema + checker reject agents.tiers.<tier>.model across all 6 tiers and 16 invalid agents.panel cases.",
+      "result": "passed"
+    },
+    {
+      "assertion": "Malformed agents.panel entries fall back safely on status.mjs --json while failing loudly on status.mjs --check, and editing agents.panel does not trigger uncommitted-capability-change.",
+      "kind": "test",
+      "evidence": "skills/carapace/assets/status.test.mjs exercises configured, empty, malformed, and git-dirty agents.panel configs against both --json and --check.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No default model IDs or vendor names were hardcoded; no live install scripts were run against user home directories."
+  ],
+  "closedRow": "| 18 | `OC-PANEL-CONFIG` | `IMPLEMENTATION` | `NOW` | Add optional `agents.panel.challengeModels` to `.execution-plan-integrity.json`, JSON Schema, `check-execution-plan.mjs`, `artifact.mjs`, `status.mjs`, and docs for opt-in multi-model adversarial review panels in OpenCode `--delegate` mode while keeping `D-MODEL-INHERIT` strict for all six standard `carapace-*` agents. | `D-OPENCODE-PSTACK-ADOPTION`; `docs/plans/OC-PANEL-CONFIG-design.md` (`REQ-OPC-1`..`REQ-OPC-4`). |",
+  "notes": [
+    "Self-verified (inline): verified every requirement, schema/checker/artifact hash parity, status.mjs fallback vs --check, and reference docs directly."
+  ]
+}

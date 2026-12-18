@@ -2801,6 +2801,11 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
     packageManager: null,
     packageManagerSource: 'default',
     extraRules: [],
+    panel: {
+      challengeModels: [],
+      enabled: false,
+      source: 'default',
+    },
   }
 
   // Unit: omitted and malformed configs fall back cleanly without throwing
@@ -2834,6 +2839,11 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
       packageManager: 'bun',
       packageManagerSource: 'config',
       extraRules: ['Keep queries parameterized.', 'Use strict mode.'],
+      panel: {
+        challengeModels: [],
+        enabled: false,
+        source: 'default',
+      },
     },
   )
 
@@ -3005,6 +3015,85 @@ test('resolveAgents and status.mjs surface tier efforts, packageManager, extraRu
 
   const validCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
   assert.equal(validCheck.status, 0, validCheck.stderr)
+
+  // REQ-OPC-3 & REQ-OPC-4: agents.panel resolution (configured, empty, malformed fallback vs --check, zero capability conflict)
+  assert.deepEqual(resolveAgents({ agents: { panel: { challengeModels: [] } } }).panel, {
+    challengeModels: [],
+    enabled: false,
+    source: 'config',
+  })
+  assert.deepEqual(
+    resolveAgents({
+      agents: {
+        panel: {
+          challengeModels: ['anthropic/claude-opus-4-6', 'claude-opus-5-5-xhigh-fast', 'google-ai-plan/gemini-4-neon#high'],
+        },
+      },
+    }).panel,
+    {
+      challengeModels: ['anthropic/claude-opus-4-6', 'google-ai-plan/gemini-4-neon#high'],
+      enabled: true,
+      source: 'config',
+    },
+  )
+  assert.deepEqual(
+    resolveAgents({ agents: { panel: { challengeModels: ['bad-slug', ''] } } }).panel,
+    { challengeModels: [], enabled: false, source: 'default' },
+  )
+  assert.deepEqual(resolveAgents({ agents: { panel: 'bad' } }).panel, {
+    challengeModels: [],
+    enabled: false,
+    source: 'default',
+  })
+
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify(
+      {
+        ...baseConfig,
+        agents: {
+          panel: {
+            challengeModels: ['anthropic/claude-opus-4-6', 'google-ai-plan/gemini-4-neon#high'],
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  )
+  const panelEdited = readCarapaceStatus({ root, prompt: 'verify AC-1 --delegate', yolo: false })
+  assert.deepEqual(panelEdited.agents.panel, {
+    challengeModels: ['anthropic/claude-opus-4-6', 'google-ai-plan/gemini-4-neon#high'],
+    enabled: true,
+    source: 'config',
+  })
+  assert.equal(panelEdited.capabilities.uncommittedChange.changed, false)
+  assert.equal(
+    panelEdited.preflight.conflicts.some((c) => c.kind === 'uncommitted-capability-change'),
+    false,
+  )
+  const panelValidCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
+  assert.equal(panelValidCheck.status, 0, panelValidCheck.stderr)
+
+  write(
+    root,
+    '.execution-plan-integrity.json',
+    JSON.stringify({
+      ...baseConfig,
+      agents: { panel: { challengeModels: ['claude-opus-5-5-xhigh-fast'] } },
+    }),
+  )
+  const panelMalformedJson = spawnSync(process.execPath, [CLI, '--root', root, '--json'], { encoding: 'utf8' })
+  assert.equal(panelMalformedJson.status, 0, panelMalformedJson.stderr)
+  assert.deepEqual(JSON.parse(panelMalformedJson.stdout).agents.panel, {
+    challengeModels: [],
+    enabled: false,
+    source: 'default',
+  })
+  const panelMalformedCheck = spawnSync(process.execPath, [CLI, '--root', root, '--check'], { encoding: 'utf8' })
+  assert.equal(panelMalformedCheck.status, 1)
+  assert.match(panelMalformedCheck.stderr, /Invalid OpenCode model reference in agents\.panel\.challengeModels/)
 })
 
 test('ticket lifecycle: actions, plan parsing, phase gates, discoveries, nextPrompt, and workflow precedence (REQ-TL-1..REQ-TL-14)', () => {

@@ -27,12 +27,18 @@ Add an optional `"agents"` object to the repository's `.execution-plan-integrity
     "packageManager": "pnpm",
     "extraRules": [
       "Never run live install scripts against user home directories; temp-dir tests only."
-    ]
+    ],
+    "panel": {
+      "challengeModels": [
+        "anthropic/claude-opus-4-6",
+        "google-ai-plan/gemini-4-neon#high"
+      ]
+    }
   }
 }
 ```
 
-When `"agents"` or any subfield is omitted, repositories keep backward-compatible built-in defaults (`packageManager: null`, `extraRules: []`, and the default tier efforts below). Editing `"agents"` does **not** raise an `uncommitted-capability-change` preflight conflict (that check stays scoped to `profile` and `capabilities`).
+When `"agents"` or any subfield is omitted, repositories keep backward-compatible built-in defaults (`packageManager: null`, `extraRules: []`, `panel: { challengeModels: [], enabled: false, source: "default" }`, and the default tier efforts below). Editing `"agents"` — including `agents.panel` — does **not** raise an `uncommitted-capability-change` preflight conflict (that check stays scoped to `profile` and `capabilities`).
 
 ## Tiers and schema-validated `effort`
 
@@ -54,8 +60,15 @@ Allowed `effort` values in `.execution-plan-integrity.json` are strictly `low`, 
 - `agents.tiers.<tier>` — `{ effort, source }` for all six tiers (`advisor`, `light`, `medium`, `careful`, `heavy`, `fable`), where `source` is `"config"` or `"default"`.
 - `agents.packageManager` — trimmed non-empty string or `null`, paired with `agents.packageManagerSource` (`"config"` or `"default"`).
 - `agents.extraRules` — array of trimmed non-empty strings (`[]` when unset).
+- `agents.panel` — `{ challengeModels, enabled, source }`, where `challengeModels` is an array of valid `providerID/modelID` (or `providerID/modelID#variant`) strings, `enabled` is `true` only when `challengeModels` is non-empty, and `source` is `"config"` or `"default"`.
 
-`status.mjs --json` falls back to built-in defaults for missing or malformed `agents` entries so inspection never crashes, while `status.mjs --check` (`check-execution-plan.mjs`) strictly rejects invalid `agents` keys, tier names, effort values, blank `packageManager`, or blank/non-string `extraRules`.
+`status.mjs --json` falls back to built-in defaults for missing or malformed `agents` entries (including `agents.panel`) so inspection never crashes, while `status.mjs --check` (`check-execution-plan.mjs`) strictly rejects invalid `agents` keys, tier names, effort values, blank `packageManager`, blank/non-string `extraRules`, unknown `agents.panel` keys, or malformed `challengeModels` entries.
+
+## Opt-in multi-model adversarial review panel (`agents.panel.challengeModels`)
+
+- **Strict scope**: `agents.panel.challengeModels` applies **only** to read-only adversarial proof-only review panels during `--delegate` runs in OpenCode (see `references/verify.md`). All six standard `carapace-*` agents (`carapace-advisor`, `carapace-light`, `carapace-medium`, `carapace-careful`, `carapace-heavy`, `carapace-fable`) remain strictly bound by `D-MODEL-INHERIT` and never take per-tier `model` overrides.
+- **OpenCode spawn behavior**: When `gate.inline === false` (`--delegate` or `workflow.inline: false`) and `agents.panel.enabled === true`, the orchestrator may pass each configured `providerID/modelID` (or `providerID/modelID#variant`) reference in `agents.panel.challengeModels` strictly to those read-only challenger `subagent` seats.
+- **Safe fallback**: Whenever `agents.panel.enabled === false` (omitted, empty, or malformed), adversarial review falls back cleanly to the inherited session model in `--delegate` mode, or runs inline as part of self-verification when `gate.inline === true`. No default vendor or model IDs are ever hardcoded inside Carapace.
 
 ## Orchestrator spawn and worker brief contract (OpenCode)
 

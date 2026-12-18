@@ -32,7 +32,9 @@ export const DEFAULT_AGENT_EFFORTS = {
   heavy: 'xhigh',
   fable: 'max',
 }
-const AGENT_KEYS = ['tiers', 'packageManager', 'extraRules']
+const AGENT_KEYS = ['tiers', 'packageManager', 'extraRules', 'panel']
+export const AGENT_PANEL_KEYS = ['challengeModels']
+export const OPENCODE_MODEL_REF_PATTERN = /^[^\s/#]+(?:\/[^\s/#]+)+(?:#[^\s/#]+)?$/
 export const WORKFLOW_KEYS = ['yolo', 'inline', 'maxVerifyRetries', 'maxRethinks']
 export const DEFAULT_WORKFLOW = {
   yolo: false,
@@ -238,6 +240,26 @@ function readAgents(config) {
       }
       if (typeof tierConfig.effort !== 'string' || !AGENT_EFFORT_LEVELS.includes(tierConfig.effort)) {
         throw new Error(`Invalid effort for agents.tiers.${tier}: ${String(tierConfig.effort)}`)
+      }
+    }
+  }
+  if (raw.panel !== undefined) {
+    if (!raw.panel || typeof raw.panel !== 'object' || Array.isArray(raw.panel)) {
+      throw new Error('agents.panel must be an object.')
+    }
+    for (const key of Object.keys(raw.panel)) {
+      if (!AGENT_PANEL_KEYS.includes(key)) throw new Error(`Unknown agents.panel key: ${key}`)
+    }
+    if (raw.panel.challengeModels !== undefined) {
+      if (!Array.isArray(raw.panel.challengeModels)) {
+        throw new Error('agents.panel.challengeModels must be an array of OpenCode model references.')
+      }
+      for (const entry of raw.panel.challengeModels) {
+        if (typeof entry !== 'string' || !OPENCODE_MODEL_REF_PATTERN.test(entry)) {
+          throw new Error(
+            `Invalid OpenCode model reference in agents.panel.challengeModels: ${String(entry)} (expected providerID/modelID or providerID/modelID#variant).`,
+          )
+        }
       }
     }
   }

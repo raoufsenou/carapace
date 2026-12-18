@@ -6,6 +6,7 @@ import {
   CAPABILITY_PROFILES,
   DEFAULT_AGENT_EFFORTS,
   DEFAULT_WORKFLOW,
+  OPENCODE_MODEL_REF_PATTERN,
 } from '../../execution-plan-integrity/assets/checker/check-execution-plan.mjs'
 
 const DEFAULT_CONFIG = '.execution-plan-integrity.json'
@@ -169,7 +170,21 @@ export function resolveAgents(config) {
         .map((rule) => rule.trim())
         .filter(Boolean)
     : []
-  return { tiers, packageManager, packageManagerSource, extraRules }
+  const rawPanel = isPlainObject(rawAgents.panel) ? rawAgents.panel : null
+  let panel = { challengeModels: [], enabled: false, source: 'default' }
+  if (rawPanel && Array.isArray(rawPanel.challengeModels)) {
+    if (rawPanel.challengeModels.length === 0) {
+      panel = { challengeModels: [], enabled: false, source: 'config' }
+    } else {
+      const challengeModels = rawPanel.challengeModels.filter(
+        (entry) => typeof entry === 'string' && OPENCODE_MODEL_REF_PATTERN.test(entry),
+      )
+      if (challengeModels.length > 0) {
+        panel = { challengeModels, enabled: true, source: 'config' }
+      }
+    }
+  }
+  return { tiers, packageManager, packageManagerSource, extraRules, panel }
 }
 
 export function resolveWorkflow(config) {

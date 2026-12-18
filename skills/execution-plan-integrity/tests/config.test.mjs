@@ -6,12 +6,14 @@ import { afterEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
   AGENT_EFFORT_LEVELS,
+  AGENT_PANEL_KEYS,
   AGENT_TIERS,
   CANONICAL_PLAN_PATH,
   CAPABILITY_KEYS,
   CAPABILITY_PROFILES,
   DEFAULT_AGENT_EFFORTS,
   DEFAULT_WORKFLOW,
+  OPENCODE_MODEL_REF_PATTERN,
   WORKFLOW_KEYS,
   parseJsonc,
   readExecutionConfig,
@@ -309,6 +311,68 @@ test('agents block schema constants and validation stay in strict parity with re
     ['empty string in extraRules', baseObject({ agents: { extraRules: [''] } })],
     ['whitespace entry in extraRules', baseObject({ agents: { extraRules: ['valid', '   '] } })],
     ['non-string entry in extraRules', baseObject({ agents: { extraRules: ['valid', 123] } })],
+  ]
+
+  for (const [label, obj] of invalidCases) {
+    assert.ok(validateSchema(obj).length > 0, `schema should reject ${label}`)
+    assert.throws(() => readExecutionConfig(repo(JSON.stringify(obj))), `checker should reject ${label}`)
+  }
+})
+
+test('agents.panel schema and checker validation stay in strict parity and keep D-MODEL-INHERIT on all six tiers (REQ-OPC-1, REQ-OPC-2)', () => {
+  assert.deepEqual(Object.keys(CONFIG_SCHEMA.$defs.agentPanelConfig.properties), AGENT_PANEL_KEYS)
+  assert.equal(new RegExp(CONFIG_SCHEMA.$defs.openCodeModelRef.pattern).source, OPENCODE_MODEL_REF_PATTERN.source)
+
+  // REQ-OPC-1: per-tier model overrides remain strictly forbidden for all six standard tiers
+  for (const tier of AGENT_TIERS) {
+    const withModel = baseObject({ agents: { tiers: { [tier]: { effort: 'high', model: 'anthropic/claude-opus-4-6' } } } })
+    assert.ok(validateSchema(withModel).length > 0, `schema must reject agents.tiers.${tier}.model`)
+    assert.throws(() => readExecutionConfig(repo(JSON.stringify(withModel))), `checker must reject agents.tiers.${tier}.model`)
+  }
+
+  const validCases = [
+    ['empty panel object', baseObject({ agents: { panel: {} } })],
+    ['empty challengeModels array', baseObject({ agents: { panel: { challengeModels: [] } } })],
+    [
+      'provider/model and provider/model#variant entries',
+      baseObject({
+        agents: {
+          panel: {
+            challengeModels: [
+              'anthropic/claude-opus-4-6',
+              'google-ai-plan/gemini-4-neon',
+              'openai/gpt-5.4#high',
+              'openrouter/anthropic/claude-opus-4-6#xhigh',
+            ],
+          },
+        },
+      }),
+    ],
+  ]
+
+  for (const [label, obj] of validCases) {
+    assert.deepEqual(validateSchema(obj), [], `schema should accept ${label}`)
+    const parsed = readExecutionConfig(repo(JSON.stringify(obj)))
+    assert.deepEqual(parsed.agents, obj.agents, `checker should preserve ${label}`)
+  }
+
+  const invalidCases = [
+    ['panel is null', baseObject({ agents: { panel: null } })],
+    ['panel is array', baseObject({ agents: { panel: [] } })],
+    ['panel is string', baseObject({ agents: { panel: 'anthropic/claude-opus-4-6' } })],
+    ['unknown key inside panel', baseObject({ agents: { panel: { defaultModel: 'anthropic/claude-opus-4-6' } } })],
+    ['challengeModels is string', baseObject({ agents: { panel: { challengeModels: 'anthropic/claude-opus-4-6' } } })],
+    ['challengeModels is null', baseObject({ agents: { panel: { challengeModels: null } } })],
+    ['empty entry in challengeModels', baseObject({ agents: { panel: { challengeModels: [''] } } })],
+    ['whitespace entry in challengeModels', baseObject({ agents: { panel: { challengeModels: ['   '] } } })],
+    ['non-string entry in challengeModels', baseObject({ agents: { panel: { challengeModels: [42] } } })],
+    ['Cursor-style slug missing slash', baseObject({ agents: { panel: { challengeModels: ['claude-opus-5-5-xhigh-fast'] } } })],
+    ['trailing slash without model', baseObject({ agents: { panel: { challengeModels: ['anthropic/'] } } })],
+    ['leading slash without provider', baseObject({ agents: { panel: { challengeModels: ['/claude-opus-4-6'] } } })],
+    ['empty variant after hash', baseObject({ agents: { panel: { challengeModels: ['anthropic/claude-opus-4-6#'] } } })],
+    ['duplicate hash in ref', baseObject({ agents: { panel: { challengeModels: ['anthropic/claude-opus-4-6#a#b'] } } })],
+    ['internal whitespace in ref', baseObject({ agents: { panel: { challengeModels: ['anthropic/claude opus'] } } })],
+    ['leading/trailing whitespace in ref', baseObject({ agents: { panel: { challengeModels: [' anthropic/claude-opus-4-6 '] } } })],
   ]
 
   for (const [label, obj] of invalidCases) {

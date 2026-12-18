@@ -17,8 +17,9 @@ Run `status.mjs --root <repo> --json --prompt "verify <ID>"` first.
 
 ### 2. Independence rule
 
-- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Follow `D-MODEL-INHERIT` (omit `model` on standard spawns) and inject `agents.packageManager` and `agents.extraRules`.
-- **Inline mode (`gate.inline === true`, default or `--inline`)**: spawn no agent. Build the verification checklist **strictly from the plan document and the actual `git diff` / source files** — never from the execution summary — and explicitly state `self-verified (inline)` in the verification report.
+- **Delegated mode (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: run `verify <ID>` in a **fresh context** using a **different `carapace-*` worker** than the one that executed `<ID>`, so the executor never marks its own work done. Follow `D-MODEL-INHERIT` (omit `model` on all six standard `carapace-*` spawns) and inject `agents.packageManager` and `agents.extraRules`.
+  - **Opt-in multi-model review panel (`agents.panel.challengeModels`)**: when `agents.panel.enabled === true` in OpenCode `--delegate` mode, you may run read-only adversarial proof-only challenger seats via OpenCode `subagent` using the configured `agents.panel.challengeModels` references strictly for those read-only challenger seats. When `agents.panel.enabled === false`, fall back cleanly to the inherited session model.
+- **Inline mode (`gate.inline === true`, default or `--inline`)**: spawn no agent (ignore `agents.panel.challengeModels` and run any adversarial self-check inline). Build the verification checklist **strictly from the plan document and the actual `git diff` / source files** — never from the execution summary — and explicitly state `self-verified (inline)` in the verification report.
 
 ### 3. Verification checklist
 

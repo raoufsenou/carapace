@@ -118,6 +118,9 @@
           "items": {
             "$ref": "#/$defs/nonBlankString"
           }
+        },
+        "panel": {
+          "$ref": "#/$defs/agentPanelConfig"
         }
       }
     },
@@ -194,6 +197,23 @@
       "properties": {
         "effort": {
           "$ref": "#/$defs/agentEffort"
+        }
+      }
+    },
+    "openCodeModelRef": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[^\\s/#]+(?:/[^\\s/#]+)+(?:#[^\\s/#]+)?$"
+    },
+    "agentPanelConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "challengeModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/openCodeModelRef"
+          }
         }
       }
     }

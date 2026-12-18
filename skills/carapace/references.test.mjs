@@ -216,3 +216,21 @@ test('playbooks, README, and status plumbing define inline-by-default (--delegat
   assert.match(readme, /\/carapace migrate/)
   assert.match(readme, /lifecycle-migration-needed/)
 })
+
+test('agents.md and verify.md document opt-in agents.panel.challengeModels while preserving D-MODEL-INHERIT (REQ-OPC-4)', () => {
+  const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
+
+  assert.match(agents, /agents\.panel\.challengeModels/)
+  assert.match(agents, /agents\.panel\.enabled/)
+  assert.match(agents, /providerID\/modelID/)
+  assert.match(agents, /--delegate/)
+  assert.match(agents, /uncommitted-capability-change/)
+  assert.match(agents, /D-MODEL-INHERIT/)
+
+  assert.match(verify, /agents\.panel\.challengeModels/)
+  assert.match(verify, /agents\.panel\.enabled/)
+  assert.match(verify, /--delegate/)
+  assert.match(verify, /inherited session model/i)
+  assert.match(verify, /D-MODEL-INHERIT/)
+})

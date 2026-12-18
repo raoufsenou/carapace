@@ -23,11 +23,11 @@ export const ARTIFACT_SHA256 = Object.freeze({
   'references/migration.md': '7f2eef4cb63f1906c4e3bbdff74fb646de288d715cd446d4b67be875fba44fc6',
   'references/report-template.md': 'ead9b414a89777e9add4cf38b99ea23a24541b8edbf29b657eeb2f8cd10f7d66',
   'references/completion-proof.md': '9b4a2c0a01fdc01080f75564fc7f3be676bbf6478551a305da3b5b1a001e8db3',
-  'assets/checker/check-execution-plan.mjs': '30b14d966c5c6ac9b5902260ed380d570bb190ec913ac0bca74a301c0983df74',
+  'assets/checker/check-execution-plan.mjs': '693c813e6f4e8534eb30a78fc450ef0a5fdc6db89242db925568bbf6f19cc752',
   'assets/checker/completion-proof.mjs': 'd0d6e6b2001390d5b83ba34fbe94843a7bacbe43be8b6b8060f56a47c76ab4b9',
   'assets/checker/execution-register.mjs': 'd02240a65314dda97f57034c8f5e3ac63fc31923b9e5f14ad33d3cc8c860c659',
   'assets/checker/execution-register.test.mjs': '6910452a057b625166a06dc711042549d41ddb06a955e802166e53cd22b4b729',
-  'assets/execution-plan-integrity.schema.json': '4b7068e25823906e51f25ee34449c0df079818cdda2703b924591f6ad64ebe00',
+  'assets/execution-plan-integrity.schema.json': '5222f84f60038d5bd7a17f516620aecfb8e12425508352e195fe7a39556117a8',
 })
 
 export const SKILL_VERIFICATION_PROOFS = Object.freeze([

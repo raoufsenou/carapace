@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Opt-In Multi-Model Review Panel Configuration (OpenCode)
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-18)
 Locked 2026-12-18
