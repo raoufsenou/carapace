@@ -1,6 +1,6 @@
 # carapace
 
-A self-contained OpenCode orchestration toolkit bundling `carapace`, `execution-plan-integrity`, `app-slop-audit`, and seven native OpenCode V2 `carapace-*` subagents (`carapace-advisor`, `carapace-challenger`, `carapace-fable`, `carapace-heavy`, `carapace-careful`, `carapace-medium`, `carapace-light`).
+A self-contained OpenCode orchestration toolkit bundling `carapace`, `execution-plan-integrity`, `app-slop-audit`, and four native OpenCode V2 `carapace-*` subagents (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, `carapace-challenger`).
 
 - **GitHub repository**: `https://github.com/raoufsenou/carapace`
 
@@ -14,7 +14,7 @@ node scripts/install.mjs
 node scripts/install.mjs --replace
 ```
 
-The generated `commands/carapace.md` provides the `/carapace` slash command, and `agents/carapace-*.md` ship natively in OpenCode V2 frontmatter (`mode: subagent`, V2 `permissions` denying `subagent` on all agents and `edit` + `subagent` on read-only `carapace-advisor` and `carapace-challenger`, and no `model:` field so standard subagents inherit the orchestrator's live model). `scripts/install.mjs` validates these invariants before writing.
+The generated `commands/carapace.md` provides the `/carapace` slash command, and `agents/carapace-*.md` ship natively in OpenCode V2 frontmatter (`mode: subagent`, V2 `permissions` denying `subagent` on all 4 agents and `edit` + `subagent` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`, and no `model:` field so standard subagents inherit the orchestrator's live model). `scripts/install.mjs` validates these invariants before writing.
 
 ## Command Surface (One Slash Command: `/carapace`)
 
@@ -64,14 +64,11 @@ The plan/proof lifecycle is always on. Project-type engines are opt-in through t
   - `carapace`: OpenCode orchestrator playbook (`/carapace`) plus `skills/carapace/assets/status.mjs` (`--json`, `--check`, `--prompt`).
   - `execution-plan-integrity`: internal single-source execution register and semantic closure proof contract + checker (`skills/execution-plan-integrity/assets/checker/`, `user-invocable: false`).
   - `app-slop-audit`: internal UI and non-UI slop audit contract, record checker (`skills/app-slop-audit/assets/checker/`), worktree fan-out queue (`skills/app-slop-audit/assets/fanout/fanout.mjs`), and HTML report template (`user-invocable: false`).
-- **Agents (`agents/`)** (native OpenCode V2 subagents with `mode: subagent`, no `model` field so standard spawns inherit the parent session model, and V2 `permissions` denying `subagent`, plus `edit` on read-only agents):
+- **Agents (`agents/`)** (Orchestrator + 4 native OpenCode V2 subagents with `mode: subagent`, no `model` field so standard spawns inherit the parent session model, and V2 `permissions` denying `subagent`, plus `edit` on read-only agents):
 
   | Agent | For |
   | --- | --- |
-  | `carapace-advisor` | read-only repo state inspection, fan-out feasibility analysis, plain-text options menu, and copy-ready prompt generation |
+  | `carapace-advisor` | read-only research/context-offload, fan-out feasibility analysis, plain-text options menu, and copy-ready prompt generation |
+  | `carapace-worker` | scoped implementation, refactors, per-app audit capture, and assigned worktree batch execution (`execute` only; never writes closure proofs) |
+  | `carapace-verifier` | read-only independent `verify <ID>` in a fresh context (`edit: deny`, `subagent: deny`), returning `PASS`/`GAPS` and structured closure-proof evidence for the orchestrator to write |
   | `carapace-challenger` | read-only proof-only adversarial challenge (`interrogate` + 5-rung `blast-radius`), optionally fanned across `agents.panel.challengeModels` during `--delegate` `verify` |
-  | `carapace-fable` | the hardest logic and bugs; targeted design features on request |
-  | `carapace-heavy` | unfamiliar code, unclear root cause, deep per-app audits |
-  | `carapace-careful` | delicate changes, multi-step worktree batches |
-  | `carapace-medium` | standard feature work and scoped audit fix steps |
-  | `carapace-light` | mechanical edits, config/lint rules, builds, tests |

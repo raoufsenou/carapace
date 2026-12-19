@@ -158,7 +158,7 @@ one. It adds no state and keeps exactly one `NOW`:
   turn `DONE` in any order, and every row after them is `QUEUED`. Agents edit nothing in the canonical
   document: the coordinator alone writes the batch, marks members `DONE`, and adds a member the fan-out
   needs. No task is put before a batch that is `NOW`; other work waits after it.
-- **A member closes where its work was done.** The agent that did it writes its closure proof there,
+- **A member closes where its work was done.** Its closure proof is written on its branch/worktree by the agent that did it, or by an independent verifier/coordinator when the orchestrator splits `execute` and `verify`,
   preserving its row in `closedRow` and its working notes in `notes`, and the checker accepts that proof
   while the row is still `QUEUED`. When the coordinator merges the agent's branch, it marks each member
   the branch closed `DONE` with its proof's date, its row reduced to a summary as any closed row is; the

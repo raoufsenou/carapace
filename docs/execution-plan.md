@@ -58,7 +58,7 @@ Canonical execution register for the `carapace` plugin.
 
 <!-- execution-register:start -->
 
-`NOW`: `OC-AGENT-ROSTER-AND-DOCS`
+`NOW`: `NONE`
 
 <!-- ordered-queue -->
 | Order | ID | Kind | State | Work and completion boundary | Source or evidence |
@@ -93,6 +93,6 @@ Canonical execution register for the `carapace` plugin.
 | 28 | `OC-JOURNEY-PLAYBOOK-AND-ROUTING` | `IMPLEMENTATION` | `DONE` | Added concise on-demand `skills/carapace/references/journey.md`, wired read-only capability-gated `journey` plain-English routing in `prompt.mjs`, updated `SKILL.md` (130 lines), `help.md`, and opt-in rung-5 hook in `verify.md`, cherry-picked 3 UI checks into `skills/app-slop-audit/references/ui.md`, and added unit/contract tests in `status.test.mjs` and `references.test.mjs`. | Completed 2026-12-18; `docs/execution-proofs/OC-JOURNEY-PLAYBOOK-AND-ROUTING.json`. |
 | 29 | `OC-PLAN-UPDATE-WORKFLOW` | `IMPLEMENTATION` | `DONE` | Added plain-English `update-plan` routing and targeted preflight exemptions in `prompt.mjs`, five-rule plan-only `Update Plan` contract in `references/plan.md`, `SKILL.md` (130 lines) and `help.md` wiring, and unit/contract tests in `status.test.mjs` and `references.test.mjs`. | Completed 2026-12-19; `docs/execution-proofs/OC-PLAN-UPDATE-WORKFLOW.json`. |
 | 30 | `OC-PREFLIGHT-AND-MENU-FIXES` | `IMPLEMENTATION` | `DONE` | Scoped audit menu commands across all 9 branches in `prompt.mjs`, shared `applyOptionCapabilities` helper on missing-canonical and initialized returns in `core.mjs`, added `task-already-done` guard, anchored `no-undecided-findings` and `asksApplyOrNewAudit` to `action.kind` with local helper dedup, made `status.mjs --check` fail closed on missing config/canonical, and added regression tests in `status.test.mjs`. | Completed 2026-12-19; `docs/execution-proofs/OC-PREFLIGHT-AND-MENU-FIXES.json`. |
-| 31 | `OC-AGENT-ROSTER-AND-DOCS` | `IMPLEMENTATION` | `NOW` | Consolidate 5 worker tiers into `agents/carapace-worker.md`, add read-only `agents/carapace-verifier.md` (4 subagents total; update `scripts/install.mjs` and `skills/carapace/SKILL.md`), resolve batch-member closure ownership in `skills/carapace/references/run.md` and `skills/execution-plan-integrity/SKILL.md`, delete `skills/carapace/references/requirements.md`, drop stale `report.mjs` and root `packageManager: "pnpm"`, document `journey.md` gate, and update `skills/carapace/references.test.mjs`. | `D-AUDIT-REMEDIATION-AND-ROSTER`; `docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md` (`REQ-AR-1`..`REQ-AR-7`). |
+| 31 | `OC-AGENT-ROSTER-AND-DOCS` | `IMPLEMENTATION` | `DONE` | Consolidated 5 worker tiers into `agents/carapace-worker.md`, added read-only `agents/carapace-verifier.md` (4 subagents total), updated `READ_ONLY_AGENTS`, docs, and `artifact.mjs` checksums, resolved batch closure proof ownership, deleted `references/requirements.md`, replaced stale `report.mjs` with glob rules, dropped root `packageManager`, documented `journey.md` gate, and updated tests. | Completed 2026-12-19; `docs/execution-proofs/OC-AGENT-ROSTER-AND-DOCS.json`. |
 
 <!-- execution-register:end -->

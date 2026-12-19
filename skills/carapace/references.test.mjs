@@ -29,7 +29,6 @@ test('every workflow reference in SKILL.md resolves one level deep', () => {
     'technical-writing.md',
     'sharpen.md',
     'journey.md',
-    'requirements.md',
     'capabilities.md',
     'agents.md',
   ]) {
@@ -102,16 +101,15 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and Open
   assert.ok(agents.includes(schemaRelPath), `agents.md must name ${schemaRelPath}`)
   assert.equal(existsSync(join(repoRoot, schemaRelPath)), true, `missing ${schemaRelPath} on disk`)
 
-  for (const agent of ['carapace-advisor', 'carapace-light', 'carapace-medium', 'carapace-careful', 'carapace-heavy', 'carapace-fable', 'carapace-challenger']) {
+  for (const agent of ['carapace-advisor', 'carapace-worker', 'carapace-verifier', 'carapace-challenger']) {
     assert.ok(agents.includes(`\`${agent}\``), `agents.md must document ${agent}`)
-  }
-  for (const tier of ['light', 'medium', 'careful', 'heavy', 'fable']) {
-    assert.ok(run.includes(`\`carapace-${tier}\``), `run.md must document carapace-${tier}`)
+    assert.ok(run.includes(`\`${agent}\``), `run.md must document ${agent}`)
   }
   assert.match(agents, /agents\/carapace-\*\.md/i)
   assert.match(agents, /mode: subagent/)
   assert.match(agents, /no `name:`, `model:`, `tools:`, or `effort:`/i)
   assert.match(agents, /carapace-challenger/)
+  assert.match(agents, /carapace-verifier/)
 
   for (const [label, doc] of [
     ['SKILL.md', skill],
@@ -193,8 +191,8 @@ test('playbooks, README, and status plumbing define inline-by-default (--delegat
   assert.match(execute, /Phase: executed/)
   assert.match(execute, /never.*writes the closure proof|never.*marks.*DONE/i)
 
-  // REQ-TL-8, REQ-TL-14, REQ-TL-15 in verify.md
-  assert.match(verify, /different `carapace-\*` worker/i)
+  // REQ-TL-8, REQ-TL-14, REQ-TL-15, REQ-AR-2 in verify.md
+  assert.match(verify, /carapace-verifier/i)
   assert.match(verify, /self-verified \(inline\)/)
   assert.match(verify, /Result criteria/)
   assert.match(verify, /unclassified.*unresolved|unresolved.*unclassified/i)
@@ -337,13 +335,11 @@ test('PSTACK-CRAFT-AND-HELP: /carapace help, craft playbooks, principles, TS/wri
   assert.match(skill, /measured.*inferred.*guess/)
   assert.match(skill, /unslopped/i)
 
-  // REQ-PCH-4 & REQ-NC-2: worker scope bar rules in all 5 worker definitions (without leaked worker.md filename)
-  for (const worker of ['carapace-fable.md', 'carapace-heavy.md', 'carapace-careful.md', 'carapace-medium.md', 'carapace-light.md']) {
-    const content = readFileSync(join(repoRoot, 'agents', worker), 'utf8')
-    assert.match(content, /The bar in the brief is the whole bar/i, `${worker} must include scope bar rule`)
-    assert.match(content, /report pre-existing base problems in one line/i, `${worker} must include base-problem rule`)
-    assert.equal(content.includes('worker.md'), false, `${worker} must not leak pstack worker.md filename`)
-  }
+  // REQ-PCH-4, REQ-NC-2, REQ-AR-1: worker scope bar rules in consolidated carapace-worker.md (without leaked worker.md filename)
+  const workerContent = readFileSync(join(repoRoot, 'agents', 'carapace-worker.md'), 'utf8')
+  assert.match(workerContent, /The bar in the brief is the whole bar/i, 'carapace-worker.md must include scope bar rule')
+  assert.match(workerContent, /report pre-existing base problems in one line/i, 'carapace-worker.md must include base-problem rule')
+  assert.equal(workerContent.includes('worker.md'), false, 'carapace-worker.md must not leak pstack worker.md filename')
 })
 
 test('PSTACK-APP-SLOP-AUDIT: upgraded non-ui.md, ui.md, and fixing.md preserve zero-browser rule and align .worktree/ paths (REQ-ASA-1..REQ-ASA-4)', () => {
@@ -435,13 +431,14 @@ test('OC-NATIVE-CLEANUP: dead Claude/Codex artifacts removed, carapace-challenge
   assert.equal(installSrc.includes('OPENCODE_BODY_REPLACEMENTS'), false)
   assert.equal(installSrc.includes('--target'), false)
 
-  // REQ-NC-5: requirements.md template includes Phase: approved + inline-by-default; run.md forbids executor workers writing closure proofs
-  const reqRef = readFileSync(join(here, 'references/requirements.md'), 'utf8')
-  assert.match(reqRef, /^Phase: approved$/m, 'requirements.md template must include Phase: approved')
-  assert.match(reqRef, /gate\.inline === true/, 'requirements.md must respect inline-by-default')
+  // REQ-NC-5 & REQ-AR-3..4: deleted requirements.md folded into plan.md; run.md forbids executor workers writing closure proofs
+  assert.equal(existsSync(join(here, 'references/requirements.md')), false, 'requirements.md must be deleted (REQ-AR-4)')
+  const planRef = readFileSync(join(here, 'references/plan.md'), 'utf8')
+  assert.match(planRef, /lock in the requirements for <ID>/i, 'plan.md must keep legacy redirect note')
   const run = readFileSync(join(here, 'references/run.md'), 'utf8')
   assert.match(run, /Never write `<completionProofs\.directory>\/<STEP>\.json`/, 'run.md batch executor must not write closure proof')
   assert.match(run, /carapace-challenger/)
+  assert.match(run, /carapace-verifier/)
 })
 
 test('OC-PLAN-GRAMMAR-LOCK: OPEN state, agents.tiers, and --no-yolo removed; fixed skeleton and dividers documented (REQ-PGL-1..REQ-PGL-4)', () => {
@@ -567,9 +564,14 @@ test('OC-JOURNEY-PLAYBOOK-AND-ROUTING: journey.md, SKILL.md guard/trigger, help.
     assert.ok(journey.toLowerCase().includes(token.toLowerCase()), `journey.md must cover ${token}`)
   }
 
-  // REQ-JP-3: SKILL.md (<= 160 lines, never-read guard, plain-English trigger), help.md row, verify.md opt-in hook
+  // REQ-JP-3 & REQ-AR-5: SKILL.md (<= 160 lines, directory/glob never-read guard, plain-English trigger), help.md row, verify.md opt-in hook
   assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
-  for (const token of ['assets/journey/', 'cli.mjs', 'builder.mjs', 'layout.mjs', 'image.mjs', 'viewer/runtime.js', 'viewer/viewer.css']) {
+  for (const token of [
+    'skills/carapace/assets/**/*.mjs',
+    'skills/carapace/assets/journey/viewer/*',
+    'skills/execution-plan-integrity/assets/checker/*.mjs',
+    'skills/app-slop-audit/assets/checker/*.mjs',
+  ]) {
     assert.ok(skill.includes(token), `SKILL.md must include ${token} in never-read guard`)
   }
   assert.match(skill, /journey.*show flow.*show what you built.*references\/journey\.md/i)
@@ -614,4 +616,55 @@ test('OC-PLAN-UPDATE-WORKFLOW: plan.md update-plan contract, SKILL.md trigger/bu
   assert.match(skill, /`update the plan`\s*\/\s*`lock in what we discussed`\s*->\s*`references\/plan\.md`/)
   assert.match(help, /\/carapace update the plan.*\/carapace lock in what we discussed.*references\/plan\.md/)
   assert.equal(existsSync(join(here, 'references/update-plan.md')), false, 'must not add references/update-plan.md')
+})
+
+test('OC-AGENT-ROSTER-AND-DOCS: 4-subagent roster, read-only verifier handoff, batch proof fix, no requirements.md/report.mjs/pnpm, and journey.md gate (REQ-AR-1..REQ-AR-7)', () => {
+  const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
+  const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
+  const run = readFileSync(join(here, 'references/run.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
+  const audit = readFileSync(join(here, 'references/audit.md'), 'utf8')
+  const journey = readFileSync(join(here, 'references/journey.md'), 'utf8')
+  const installSrc = readFileSync(join(repoRoot, 'scripts/install.mjs'), 'utf8')
+  const epiSkill = readFileSync(join(repoRoot, 'skills/execution-plan-integrity/SKILL.md'), 'utf8')
+  const epiContract = readFileSync(join(repoRoot, 'skills/execution-plan-integrity/references/contract.md'), 'utf8')
+  const rootConfig = JSON.parse(readFileSync(join(repoRoot, '.execution-plan-integrity.json'), 'utf8'))
+
+  // Zero legacy worker tier names or report.mjs across shipped docs/agents/installer
+  for (const [label, doc] of [
+    ['SKILL.md', skill],
+    ['references/agents.md', agents],
+    ['references/run.md', run],
+    ['references/verify.md', verify],
+    ['references/audit.md', audit],
+    ['README.md', readme],
+    ['scripts/install.mjs', installSrc],
+    ['agents/carapace-advisor.md', readFileSync(join(repoRoot, 'agents/carapace-advisor.md'), 'utf8')],
+  ]) {
+    for (const forbidden of ['carapace-fable', 'carapace-heavy', 'carapace-careful', 'carapace-medium', 'carapace-light', 'report.mjs']) {
+      assert.equal(doc.includes(forbidden), false, `${label} must not reference ${forbidden}`)
+    }
+  }
+
+  // REQ-AR-2: verifier read-only handoff (orchestrator writes proof) and main-session brainstorming/planning
+  assert.match(verify, /orchestrator.*writes `<completionProofs\.directory>\/<ID>\.json`/i)
+  assert.match(verify, /carapace-verifier/)
+  assert.match(skill, /interactive brainstorming and planning in the main session/i)
+
+  // REQ-AR-3: uncommitted-tree fallback excludes closure proof from executor worker owned files
+  assert.match(run, /excluding `<completionProofs\.directory>\/<STEP>\.json`/)
+  assert.match(epiSkill, /independent verifier\/coordinator/)
+  assert.match(epiContract, /independent verifier\/coordinator/)
+
+  // REQ-AR-4: deleted requirements.md and removed from SKILL.md
+  assert.equal(existsSync(join(here, 'references/requirements.md')), false)
+  assert.equal(skill.includes('references/requirements.md'), false)
+
+  // REQ-AR-5: audit.md uses checker glob rule
+  assert.ok(audit.includes('skills/app-slop-audit/assets/checker/*.mjs'))
+
+  // REQ-AR-6: root config omits misleading packageManager; journey.md documents uiAudit/devServer gate
+  assert.equal('packageManager' in (rootConfig.agents ?? {}), false, 'root .execution-plan-integrity.json must omit packageManager')
+  assert.match(journey, /capabilities\.uiAudit.*capabilities\.devServer/)
+  assert.match(journey, /capability-disabled/)
 })

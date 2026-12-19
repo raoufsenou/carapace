@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "taskId": "OC-AGENT-ROSTER-AND-DOCS",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-19",
+  "supersedes": [
+    "WORKER-MODEL-INHERIT",
+    "OC-AGENT-FRONTMATTER",
+    "TICKET-LIFECYCLE",
+    "OC-FIRST-INSTALL-CLEANUP",
+    "PSTACK-CRAFT-AND-HELP",
+    "OC-NATIVE-CLEANUP",
+    "OC-PLAN-GRAMMAR-LOCK"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-AR-1",
+      "statement": "Replace 5 near-identical worker agents with `carapace-worker` and add read-only `carapace-verifier`",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-1"
+      },
+      "evidence": [
+        {
+          "path": "agents/carapace-worker.md",
+          "symbol": "You are `carapace-worker`, the execution worker"
+        },
+        {
+          "path": "agents/carapace-verifier.md",
+          "symbol": "You are `carapace-verifier`, the dedicated read-only independent verifier"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger', 'carapace-verifier'])"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-2",
+      "statement": "Wire the 4-subagent roster across docs and verification handoff",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "interactive brainstorming and planning in the main session"
+        },
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "All four source agent definitions"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "using read-only **`carapace-verifier`**"
+        },
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "### 3. Subagent Roles (Orchestrator + 4 Subagents)"
+        },
+        {
+          "path": "skills/carapace/references/audit.md",
+          "symbol": "Spawn one `carapace-worker` per app"
+        },
+        {
+          "path": "README.md",
+          "symbol": "four native OpenCode V2 `carapace-*` subagents"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-3",
+      "statement": "Resolve batch-member closure-proof contradiction across `run.md` and `execution-plan-integrity`",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/run.md",
+          "symbol": "excluding `<completionProofs.directory>/<STEP>.json`"
+        },
+        {
+          "path": "skills/execution-plan-integrity/SKILL.md",
+          "symbol": "independent verifier/coordinator when the orchestrator splits `execute` and `verify`"
+        },
+        {
+          "path": "skills/execution-plan-integrity/references/contract.md",
+          "symbol": "independent verifier/coordinator when the orchestrator splits `execute` and `verify`"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs skills/execution-plan-integrity/tests/skill.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-4",
+      "statement": "Delete duplicated `skills/carapace/references/requirements.md` and fold redirect into `plan.md`",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "lock in the requirements for <ID>"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "- Core contracts: `references/capabilities.md`, `references/agents.md`"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-5",
+      "statement": "Replace stale `report.mjs` and incomplete \"never read\" list with directory/glob rules",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "skills/carapace/assets/**/*.mjs"
+        },
+        {
+          "path": "skills/carapace/references/audit.md",
+          "symbol": "skills/app-slop-audit/assets/checker/*.mjs"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-6",
+      "statement": "Clean root config `packageManager` and document `journey.md` capability gate",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-6"
+      },
+      "evidence": [
+        {
+          "path": ".execution-plan-integrity.json",
+          "symbol": "\"extraRules\""
+        },
+        {
+          "path": "skills/carapace/references/journey.md",
+          "symbol": "requires `capabilities.uiAudit` or `capabilities.devServer`"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-AR-7",
+      "statement": "Migrate tests and pass the full verification floor",
+      "source": {
+        "path": "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+        "anchor": "REQ-AR-7"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.test.mjs",
+          "symbol": "real checkout ships 4 native OpenCode V2 agents"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-AGENT-ROSTER-AND-DOCS"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    ".execution-plan-integrity.json",
+    "README.md",
+    "agents/carapace-advisor.md",
+    "agents/carapace-verifier.md",
+    "agents/carapace-worker.md",
+    "docs/execution-plan.md",
+    "docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md",
+    "scripts/install.mjs",
+    "scripts/install.test.mjs",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/audit.md",
+    "skills/carapace/references/journey.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/verify.md",
+    "skills/execution-plan-integrity/SKILL.md",
+    "skills/execution-plan-integrity/references/contract.md",
+    "skills/execution-plan-integrity/scripts/artifact.mjs"
+  ],
+  "integration": [
+    {
+      "entryPoint": "scripts/install.mjs install() with real checkout",
+      "implementation": "scripts/install.mjs#const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger', 'carapace-verifier'])",
+      "consumer": "scripts/install.test.mjs"
+    },
+    {
+      "entryPoint": "skills/carapace/SKILL.md -> references/verify.md delegated verify",
+      "implementation": "agents/carapace-verifier.md#You are `carapace-verifier`, the dedicated read-only independent verifier",
+      "consumer": "skills/carapace/references.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "agents/ ships exactly 4 native OpenCode V2 agents with edit: deny enforced on all 3 read-only agents (including carapace-verifier), zero legacy tier/report.mjs/requirements.md refs remain in shipped docs/agents/installer, run.md excludes closure proofs from executor ownership, root config omits packageManager, journey.md documents its capability gate, and artifact.mjs checksums match updated execution-plan-integrity docs",
+      "kind": "test",
+      "command": "node scripts/verify.mjs",
+      "evidence": "install.test.mjs rejected carapace-verifier missing edit: deny and verified 4 installed agents; references.test.mjs verified zero legacy tier/report.mjs/requirements.md refs, 4-agent handoff, glob never-read rules, run.md exclusion, and journey.md gate; node scripts/verify.mjs passed 3/3 (358/358 tests, execution-plan-integrity-validate, execution-plan-check)",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No brainstormer or planner background subagents were created.",
+    "D-MODEL-INHERIT remains absolute with no per-tier model overrides or agents.tiers.",
+    "No live scripts/install.mjs --replace invocation, gitignored local file edits, or unauthorized git commit were performed."
+  ],
+  "closedRow": "| 31 | `OC-AGENT-ROSTER-AND-DOCS` | `IMPLEMENTATION` | `NOW` | Consolidate 5 worker tiers into `agents/carapace-worker.md`, add read-only `agents/carapace-verifier.md` (4 subagents total; update `scripts/install.mjs` and `skills/carapace/SKILL.md`), resolve batch-member closure ownership in `skills/carapace/references/run.md` and `skills/execution-plan-integrity/SKILL.md`, delete `skills/carapace/references/requirements.md`, drop stale `report.mjs` and root `packageManager: \"pnpm\"`, document `journey.md` gate, and update `skills/carapace/references.test.mjs`. | `D-AUDIT-REMEDIATION-AND-ROSTER`; `docs/plans/OC-AGENT-ROSTER-AND-DOCS-design.md` (`REQ-AR-1`..`REQ-AR-7`). |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline).",
+    "Supersedes earlier DONE proofs referencing deleted agents/carapace-{fable,heavy,careful,medium,light}.md, deleted skills/carapace/references/requirements.md, and updated READ_ONLY_AGENTS / README strings.",
+    "Synchronized ARTIFACT_SHA256 in skills/execution-plan-integrity/scripts/artifact.mjs for updated SKILL.md and references/contract.md."
+  ]
+}

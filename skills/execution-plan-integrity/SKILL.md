@@ -150,7 +150,7 @@ documentation, design, decision, migration and validation tasks.
    and names the proof, and remove from the canonical document the working notes the proof now preserves.
    If evidence fails, leave execution state unchanged and report the unmet requirement IDs.
 
-A batch member is closed by the agent that did it, where it did the work: steps 1 to 7, with the member's
+A batch member's proof is written on its branch/worktree by the agent that did it, or by an independent verifier/coordinator when the orchestrator splits `execute` and `verify`: steps 1 to 7, with the member's
 working notes going straight into the proof, because an agent edits nothing in the canonical document.
 Step 8 is the coordinator's: when it merges the agent's branch, it marks each member that branch closed
 `DONE` with its proof's date and reduces the row, leaving the pointer on the batch. The batch closes as a

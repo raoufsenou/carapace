@@ -4,6 +4,8 @@
 
 Use when the user asks to show what was built as a visual user flow (for example `/carapace show flow <scope>`, `/carapace journey <scope>`, or `/carapace show what you built for <ID>`), or when an approved ticket plan opts into a visual flow walkthrough during `verify <ID>`.
 
+`/carapace show flow` / `/carapace journey` requires `capabilities.uiAudit` or `capabilities.devServer` enabled in `.execution-plan-integrity.json` (otherwise preflight returns `capability-disabled`, matching `prompt.mjs`).
+
 ## 1. Flow-mapping discipline (read-only)
 
 - **Strictly read-only**: mapping a user flow never authorizes editing product code, creating accounts, sending messages, purchasing, publishing captures, or adding a new commit or merge gate.

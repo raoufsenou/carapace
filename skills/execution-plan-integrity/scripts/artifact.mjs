@@ -17,9 +17,9 @@ export const ARTIFACT_ENTRIES = Object.freeze([
 export const REQUIRED_ARTIFACT_FILES = ARTIFACT_ENTRIES
 
 export const ARTIFACT_SHA256 = Object.freeze({
-  'SKILL.md': 'a7d0d08681056dd23affa95e872009367fbd050fd2f6cb04cd30271068ffe476',
+  'SKILL.md': 'db1add3e0ff1c2ba2d7ffff7e1454603d2f4ca9c2546c4237a64394384d2918e',
   'agents/openai.yaml': 'd9322ee1351bdce6770eb1994f18a8bb485fc97abdd0bc56e356acc44c3c93cb',
-  'references/contract.md': '95d865ec6f7bf283d57275b7ce84a1fdf0bb83ed3bd1d3df4390a3388c0f1045',
+  'references/contract.md': '80f81019ed83f9c5953294785a0a1719a41bafd81ac5c43a765f9a50c16e4345',
   'references/migration.md': 'd25d9ea7f99e0451d47aef6fd601c53eb2c425591bf83470c6707dbde4088542',
   'references/report-template.md': 'ead9b414a89777e9add4cf38b99ea23a24541b8edbf29b657eeb2f8cd10f7d66',
   'references/completion-proof.md': 'a43006bd21f602463e487b7a4076c75fe61fb15cb7ca8d8164e6cc62404f10fc',

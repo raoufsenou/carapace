@@ -31,36 +31,34 @@ Use when the repository is already set up with `.execution-plan-integrity.json` 
 - Design decisions belong to the orchestrator and the repository's configured design authority (e.g., `standards.designAuthority` in `docs/audit/<audit>/<app>/config.json` or the `design`-role document in `.execution-plan-integrity.json`).
 - Workers never invent UI or contradict a settled principle in `vN-verdicts.json`.
 - If an accepted `app-slop-audit` design finding settles a new principle, update the design authority first (or as the first step before app steps) as `app-slop-audit` requires.
-- Only when the user explicitly asks to delegate a targeted design feature may it be assigned to `carapace-fable` with strict bounds.
+- Only when the user explicitly asks to delegate a targeted design feature may it be assigned to `carapace-worker` with strict bounds.
 
-### 3. Subagent Roles (`carapace-advisor` & `carapace-*` Workers)
+### 3. Subagent Roles (Orchestrator + 4 Subagents)
 
-**Inline exception**: when `gate.inline === true`, skip this entire section. Spawn no advisor and no worker; the orchestrator applies the chosen tier's brief and rules itself, writes its own closure proof, and reports `no subagents spawned (inline)`. All conflict checks, requirements briefs, proofs, checkers, and verification gates remain mandatory.
+**Inline exception**: when `gate.inline === true`, skip this entire section. Spawn no subagent; the orchestrator applies the rules itself, writes its own closure proof, and reports `no subagents spawned (inline)`. All conflict checks, requirements briefs, proofs, checkers, and verification gates remain mandatory.
 
 **Model inheritance (`D-MODEL-INHERIT`) & OpenCode subagent rules — non-negotiable**:
-- Every standard `carapace-*` spawn **omits `model`** so OpenCode subagents inherit the parent session model. Never pass a model override for a standard `carapace-*` worker or advisor.
+- Every standard `carapace-*` spawn **omits `model`** so OpenCode subagents inherit the parent session model. Never pass a model override for `carapace-advisor`, `carapace-worker`, `carapace-verifier`, or `carapace-challenger` (when `agents.panel.enabled === false`).
+- Interactive brainstorming and planning stay in the main orchestrator session; offload heavy repo/history digging to `carapace-advisor` to keep the main context clean.
 - Inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) from `status.mjs --json` into every delegated worker brief (see `references/agents.md`).
-- Only the orchestrator spawns `carapace-*` workers/advisors. OpenCode install permissions deny `subagent` on all five workers (and `edit` + `subagent` on `carapace-advisor`).
+- Only the orchestrator spawns `carapace-*` subagents. OpenCode install permissions deny `subagent` on all 4 agents (and `edit` + `subagent` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`).
 - OpenCode `subagent` calls run in the background: spawn with `agent` (plain `carapace-*` ID), `description` (task title), and complete `prompt`, wait for `<background-result>` notifications without polling, then review and close.
 - **Fresh subagents by default**: on retries, fix rounds, or re-verification, spawn a fresh `carapace-*` subagent with the original brief, later directives, and prior findings instead of resuming stale context.
-- Match the subagent **role** to the nature of the task:
+- Match the subagent **role** to the task:
 
 | Role | Agent | Use for |
 |------|-------|---------|
-| Advisor | `carapace-advisor` | Read-only repo state inspection, fan-out feasibility analysis (`FAN-OUT READY` / `HYBRID` / `SEQUENTIAL ONLY` / `BATCH RESUME`), and copy-ready prompt generation |
+| Advisor | `carapace-advisor` | Read-only research/context-offload, fan-out feasibility analysis (`FAN-OUT READY` / `HYBRID` / `SEQUENTIAL ONLY` / `BATCH RESUME`), options/recommendations, and copy-ready prompts |
+| Worker | `carapace-worker` | Scoped implementation, refactors, per-app audit capture, and assigned worktree batch execution (`execute` only — never writes closure proofs) |
+| Verifier | `carapace-verifier` | Read-only independent `verify <ID>` in a fresh context (`edit: deny`, `subagent: deny`), returning `PASS`/`GAPS` and structured closure-proof evidence for the orchestrator to write |
 | Challenger | `carapace-challenger` | Read-only proof-only adversarial challenge (`interrogate` + 5-rung `blast-radius`, optionally fanned across `agents.panel.challengeModels` during `--delegate` `verify`) |
-| Fable | `carapace-fable` | Hardest logic/concurrency, bugs that survived Heavy investigation, or explicitly requested targeted design features |
-| Heavy | `carapace-heavy` | Unfamiliar/messy code, unclear root cause, complex cross-cutting architecture |
-| Careful | `carapace-careful` | Delicate refactors, invariant-heavy fixes, multi-step per-app audit `apply` branches with strict proof and ownership rules |
-| Medium | `carapace-medium` | Standard feature steps, well-scoped `app-slop-audit` screen/module fixes |
-| Light | `carapace-light` | Mechanical edits, config/lint rules, boilerplate, running verification suites |
 
 ### 4A. Single-Task Execution (`NOW` is a single task row)
 
 Follow the three phase references in order:
 1. **Plan (`references/plan.md`)**: if no approved plan exists (`ticketPlan.phase` is missing or `planned`), draft the plan with options, one `(Recommended)` + reason per decision, `Assumptions`, `Result criteria`, `Expected files`, `Verification plan`, and `Discoveries`. In discuss mode (`gate.yolo === false`), stop for plain-text maintainer discussion and approval. In yolo mode (`gate.yolo === true`), auto-approve with no exception.
 2. **Execute (`references/execute.md`)**: once `Phase: approved`, test any `spike-first: yes` assumptions, implement against the plan (inline by default, or delegated via `--delegate` / `workflow.inline: false`), record any deviations or discoveries in `## Discoveries`, and set `Phase: executed`. Never write the closure proof or mark the row `DONE` during `execute`.
-3. **Verify & Close (`references/verify.md`)**: verify every planned requirement, file, falsification check, `Result criteria`, and `Discoveries` entry (using a different worker than the executor when delegated, or building the checklist strictly from the plan + diff and stating `self-verified (inline)` when inline). Only on full pass: write `<completionProofs.directory>/<TASK-ID>.json`, run `check-execution-plan.mjs --root <repo>` and narrow repo gates, mark the register row `DONE`, advance `NOW`, and set `Phase: verified`. On gaps, return to `execute` (auto-retrying up to `workflow.maxVerifyRetries` times in yolo, default `1`, then stopping; always stopping in discuss mode).
+3. **Verify & Close (`references/verify.md`)**: verify every planned requirement, file, falsification check, `Result criteria`, and `Discoveries` entry (using read-only `carapace-verifier` in a fresh context when delegated, or building the checklist strictly from the plan + diff and stating `self-verified (inline)` when inline). Only on `PASS`: the **orchestrator** writes `<completionProofs.directory>/<TASK-ID>.json`, runs `check-execution-plan.mjs --root <repo>` and narrow repo gates, marks the register row `DONE`, advances `NOW`, and sets `Phase: verified`. On gaps, return to `execute` (auto-retrying up to `workflow.maxVerifyRetries` times in yolo, default `1`, then stopping; always stopping in discuss mode).
 
 **Inline variant (`gate.inline === true`, default)**: skip delegation entirely across all three phases. Apply the chosen tier's rules yourself in the orchestrator context, verify strictly against the plan and diff with `self-verified (inline)`, write the closure proof yourself, and report `no subagents spawned (inline)`.
 
@@ -69,7 +67,7 @@ Follow the three phase references in order:
 Never form a batch unless the maintainer directs it. **Pre-batch plan requirement (`REQ-TL-9`)**: every member of the batch must have an approved plan before the batch starts (audit fix steps get generated plans approved from their accepted verdicts). **Never skip verify**: when delegation is on (`--delegate` / `workflow.inline: false`), members execute in parallel in `.worktree/<name>` worktrees and each member is verified by an agent other than its executor before its branch merges; under inline execution (`gate.inline === true`, default), members execute and are then verified sequentially on the current branch following `references/verify.md`'s inline rule.
 
 When the maintainer directs running steps in parallel:
-- **Uncommitted-tree fallback**: If the repository has uncommitted prerequisite changes on `main` and the user has **not** authorized `git commit`, you may spawn concurrent `carapace-*` workers in the current checkout **only when** their owned file sets (including `docs/audit/<audit>/<app>/fixes/<STEP>.json` and `<completionProofs.directory>/<STEP>.json`) are strictly disjoint, shared build/test commands serialize through `fanout.mjs run --`, and neither worker touches `docs/execution-plan.md`. Otherwise, when `main` is clean (or commits are authorized), use the full `Batch:` + `.worktree/` protocol below:
+- **Uncommitted-tree fallback**: If the repository has uncommitted prerequisite changes on `main` and the user has **not** authorized `git commit`, you may spawn concurrent `carapace-worker` subagents in the current checkout **only when** their owned file sets (including `docs/audit/<audit>/<app>/fixes/<STEP>.json`, excluding `<completionProofs.directory>/<STEP>.json` — executor workers never write closure proofs) are strictly disjoint, shared build/test commands serialize through `fanout.mjs run --`, and neither worker touches `docs/execution-plan.md`. Otherwise, when `main` is clean (or commits are authorized), use the full `Batch:` + `.worktree/` protocol below:
 - **Inline variant (`gate.inline === true`, default)**: do not create worktrees or branches and do not spawn any worker. Keep the `Batch:` row as the sole `NOW`, and run each member's `execute` then `verify` **sequentially on the current branch** in the orchestrator context (building each member's verify checklist strictly from its plan + diff and stating `self-verified (inline)`). Skip the ownership check and merge in step 5; for each member, write its own closure proof, run the checker and verification gates, mark the member `DONE`, and close the batch with step 6.
 
 1. **Pre-batch feasibility check & coordinator steps**:
@@ -101,7 +99,7 @@ When the maintainer directs running steps in parallel:
    - As each worker's `<background-result>` arrives, process its branch one at a time from the main checkout:
      1. **Ownership check**: Run `node <carapace-skill-path>/../app-slop-audit/assets/fanout/fanout.mjs owns <branch> <owned-path>...`
      2. **Handle refused branches**: If `owns` refuses the branch for touching an unowned path, make the needed shared change on `main`, restore the batch base commit's version of that path on the worker branch, and re-run `owns`.
-     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member using an agent **other than** the worker that executed it (per `references/verify.md`), checking its commits (recording SHA-echo; if a verified branch is rebased before merge, confirm unchanged `git patch-id --stable` or re-verify), code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, and `fixes/<STEP>.json`. Only on full pass does `verify <STEP>` write `<completionProofs.directory>/<STEP>.json` (preserving the member's register row verbatim in `closedRow` and passing `check-execution-plan.mjs`).
+     3. **Independent verification (`verify <STEP>`)**: Before merging, verify each member in a fresh read-only context using `carapace-verifier` (per `references/verify.md`), checking its commits (recording SHA-echo; if a verified branch is rebased before merge, confirm unchanged `git patch-id --stable` or re-verify), code changes, planned requirements, planned files/deviations, `Result criteria`, `Discoveries`, and `fixes/<STEP>.json`. Only on `PASS` does the **orchestrator** write `<completionProofs.directory>/<STEP>.json` (preserving the member's register row verbatim in `closedRow` and passing `check-execution-plan.mjs`).
      4. **Merge**: Merge into `main` with `git merge --no-ff <branch>`.
      5. **Coordinator records**: Write any returned shared fix entries in `docs/audit/<audit>/shared/fixes/`, add returned helpers/checks to the toolkit, set `Phase: verified` on the member's plan, and mark each closed member `DONE` in the canonical register while keeping `NOW` on the `Batch:` row.
      6. **Verify & commit**: Run `node <carapace-skill-path>/assets/status.mjs --root <repo> --check` and commit on `main`.

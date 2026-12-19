@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Consolidate to 4-Subagent Roster (Add Read-Only `carapace-verifier`), Fix Batch Closure & Doc Drift
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-19)
 Locked 2026-12-19
@@ -122,4 +122,4 @@ Update `scripts/install.test.mjs` (4 native OpenCode V2 agents: `carapace-adviso
 
 ## Discoveries
 
-None yet.
+- **deviation (2026-12-19, recorded)**: Updated `ARTIFACT_SHA256` checksums in `skills/execution-plan-integrity/scripts/artifact.mjs` for the edited `skills/execution-plan-integrity/SKILL.md` and `skills/execution-plan-integrity/references/contract.md` (unlisted in `Expected files`, required by `skills/execution-plan-integrity/tests/skill.test.mjs`), and updated `agents/carapace-advisor.md` line 50 to replace `carapace-heavy`/`carapace-careful` with `carapace-worker`.

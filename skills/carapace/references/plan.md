@@ -10,7 +10,7 @@ Use to draft, discuss, approve, or revise the plan for a ticket. Approving a pla
 
 ### 1. Research, `why` history, `architect` sketch, and craft selection
 
-Read the canonical task row, configured `roles.design` documents, decisions in force, accepted `app-slop-audit` findings and verdicts, explicit non-goals, and the current code interfaces the work will touch. Under delegation (`gate.inline === false`), you may spawn `carapace-advisor` for the read-only survey; under inline execution (`gate.inline === true`, the default), do the survey yourself with no subagent spawn.
+Interactive brainstorming and planning stay in the main orchestrator session. Read the canonical task row, configured `roles.design` documents, decisions in force, accepted `app-slop-audit` findings and verdicts, explicit non-goals, and the current code interfaces the work will touch. If two authorities conflict, stop and present the conflict; do not choose the convenient reading. Under delegation (`gate.inline === false`), offload heavy repo/history digging to `carapace-advisor`; under inline execution (`gate.inline === true`, the default), do the survey yourself with no subagent spawn.
 
 - **Git-history rationale (`why`)**: when the ticket touches existing constraints, regressions, or surprising design shapes, read `git log` / commits that introduced or changed them. Cite what the record says, explicitly mark your own inferences as `inferred`, and state what the record does not answer.
 - **Two-shape `architect` sketch**: whenever the ticket crosses a function, module, or schema boundary, sketch **two different shapes** (data types, signatures, ownership boundaries) and recommend the one where each state has one owner, each task has one way to do it, and callers need to know least.
@@ -20,7 +20,7 @@ Read the canonical task row, configured `roles.design` documents, decisions in f
 
 ### 2. Plan document contract
 
-Write one `design`-role plan document per ticket (recommended location `docs/plans/<ID>-design.md`, matched by `roles.design` in `.execution-plan-integrity.json`). The document is the ticket's sole requirement authority and holds its lifecycle phase (the canonical register row stays `NOW` with no new register states):
+Write one `design`-role plan document per ticket (recommended location `docs/plans/<ID>-design.md`, matched by `roles.design` in `.execution-plan-integrity.json` — register the design document under `roles.design` so it is a configured authority). The document is the ticket's sole requirement authority and holds its lifecycle phase (the canonical register row stays `NOW` with no new register states):
 
 ```markdown
 <!-- execution-role: design -->

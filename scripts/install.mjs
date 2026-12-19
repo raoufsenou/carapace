@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 
 const CHECKOUT = fileURLToPath(new URL('..', import.meta.url))
 const SKILL_PARTS = ['SKILL.md', 'agents', 'assets', 'references']
-const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger'])
+const READ_ONLY_AGENTS = new Set(['carapace-advisor', 'carapace-challenger', 'carapace-verifier'])
 const USAGE = 'Usage: node scripts/install.mjs [--replace]'
 
 const OPENCODE_COMMAND = `---
