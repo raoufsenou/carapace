@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Add Plain-English `/carapace update the plan` Workflow
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-19)
 Locked 2026-12-19

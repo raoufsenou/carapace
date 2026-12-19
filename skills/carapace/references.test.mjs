@@ -586,3 +586,32 @@ test('OC-JOURNEY-PLAYBOOK-AND-ROUTING: journey.md, SKILL.md guard/trigger, help.
   }
   assert.equal(report.includes('docs/journeys/'), false, 'app-slop-audit report.md must stay decoupled from docs/journeys/')
 })
+
+test('OC-PLAN-UPDATE-WORKFLOW: plan.md update-plan contract, SKILL.md trigger/budget, help.md row, and no new reference file (REQ-PU-2..REQ-PU-4)', () => {
+  const plan = readFileSync(join(here, 'references/plan.md'), 'utf8')
+  const help = readFileSync(join(here, 'references/help.md'), 'utf8')
+
+  // REQ-PU-2: compact Update Plan section with all five verifiable rules
+  assert.match(plan, /^## Mode: Update Plan \(`\/carapace update the plan`\)$/m)
+  for (const token of [
+    'Plan-only boundary',
+    'Grounded extraction',
+    '1:1 coverage check',
+    'No silent approval',
+    'Approval: pending',
+    '[approved by yolo]',
+    'Register safety',
+    'IDLE` or `NONE',
+    'Post-write verification',
+    'check-execution-plan.mjs --root <repo>',
+    'status.mjs --root <repo> --check',
+  ]) {
+    assert.ok(plan.includes(token), `plan.md Update Plan section must cover ${token}`)
+  }
+
+  // REQ-PU-3: SKILL.md trigger + line budget, help.md row, no new reference file
+  assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
+  assert.match(skill, /`update the plan`\s*\/\s*`lock in what we discussed`\s*->\s*`references\/plan\.md`/)
+  assert.match(help, /\/carapace update the plan.*\/carapace lock in what we discussed.*references\/plan\.md/)
+  assert.equal(existsSync(join(here, 'references/update-plan.md')), false, 'must not add references/update-plan.md')
+})

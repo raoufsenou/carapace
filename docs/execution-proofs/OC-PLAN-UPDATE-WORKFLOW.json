@@ -1,0 +1,175 @@
+{
+  "schema": 1,
+  "taskId": "OC-PLAN-UPDATE-WORKFLOW",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-19",
+  "requirements": [
+    {
+      "id": "REQ-PU-1",
+      "statement": "Route plain-English `update the plan` prompts with targeted preflight exemptions",
+      "source": {
+        "path": "docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md",
+        "anchor": "REQ-PU-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "UPDATE_PLAN_ACTION_RE"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'update-plan'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "action.kind !== 'update-plan'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "action.kind === 'update-plan'"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PU-2",
+      "statement": "Define the anti-shortcut `Update Plan` contract in `skills/carapace/references/plan.md`",
+      "source": {
+        "path": "docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md",
+        "anchor": "REQ-PU-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "## Mode: Update Plan (`/carapace update the plan`)"
+        },
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "1:1 coverage check"
+        },
+        {
+          "path": "skills/carapace/references/plan.md",
+          "symbol": "No silent approval"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PU-3",
+      "statement": "Wire `SKILL.md` and `help.md` without adding a slash command or reference file",
+      "source": {
+        "path": "docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md",
+        "anchor": "REQ-PU-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "`update the plan` / `lock in what we discussed` -> `references/plan.md`"
+        },
+        {
+          "path": "skills/carapace/references/help.md",
+          "symbol": "/carapace update the plan"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PU-4",
+      "statement": "Add unit and contract tests covering `update-plan`",
+      "source": {
+        "path": "docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md",
+        "anchor": "REQ-PU-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "OC-PLAN-UPDATE-WORKFLOW"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "OC-PLAN-UPDATE-WORKFLOW"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        },
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.test.mjs",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/help.md",
+    "skills/carapace/references/plan.md"
+  ],
+  "integration": [
+    {
+      "entryPoint": "status.mjs --json --prompt \"update the plan\"",
+      "implementation": "skills/carapace/assets/prompt.mjs#kind: 'update-plan'",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    },
+    {
+      "entryPoint": "skills/carapace/SKILL.md plain-English trigger -> references/plan.md",
+      "implementation": "skills/carapace/references/plan.md## Mode: Update Plan (`/carapace update the plan`)",
+      "consumer": "skills/carapace/references.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "update-plan routes all target phrases without stealing ordinary prompts like 'update the plan viewer CSS', exempts active-now-task and undecided-audit-findings, and remains blocked by lifecycle-migration-needed, uninitialized-git-subdirectory, legacy-canonical-path, unmigrated-queue, uncommitted-capability-change, and interrupted-step",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs skills/carapace/references.test.mjs",
+      "evidence": "status.test.mjs verified 12 matching phrases, 17 non-matching/preserved routes, active-now-task and undecided-audit-findings exemptions, and all 6 retained blocks; references.test.mjs verified all 5 plan.md rules, SKILL.md (130 lines <= 160), help.md row, and absence of references/update-plan.md (45/45 passed); node scripts/verify.mjs passed 3/3 (356/356 tests)",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No standalone slash command beyond /carapace or new reference file was added.",
+    "update-plan does not edit product code, modify DONE rows/proofs, or run execute/verify.",
+    "No live scripts/install.mjs --replace invocation or unauthorized git commit was performed."
+  ],
+  "closedRow": "| 29 | `OC-PLAN-UPDATE-WORKFLOW` | `IMPLEMENTATION` | `NOW` | Add plain-English `/carapace update the plan` (`action.kind: 'update-plan'`) routing and targeted preflight exemptions in `skills/carapace/assets/prompt.mjs`, anti-shortcut plan-only contract in `skills/carapace/references/plan.md`, `skills/carapace/SKILL.md` + `skills/carapace/references/help.md` wiring, and tests in `skills/carapace/assets/status.test.mjs` and `skills/carapace/references.test.mjs`. | `D-AUDIT-REMEDIATION-AND-ROSTER`; `docs/plans/OC-PLAN-UPDATE-WORKFLOW-design.md` (`REQ-PU-1`..`REQ-PU-4`). |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline)."
+  ]
+}

@@ -4059,3 +4059,185 @@ test('OC-JOURNEY-PLAYBOOK-AND-ROUTING: journey plain-English routing, active-NOW
   assert.deepEqual(customRes.action, { kind: 'journey', taskId: null })
   assert.equal(customRes.preflight.hasConflict, false)
 })
+
+test('OC-PLAN-UPDATE-WORKFLOW: update-plan routing, targeted exemptions, retained blocks, and preserved routes (REQ-PU-1, REQ-PU-4)', () => {
+  const makeRepo = (extra = {}) => {
+    const root = tempRepo()
+    write(
+      root,
+      '.execution-plan-integrity.json',
+      JSON.stringify({
+        schema: 2,
+        canonical: 'docs/execution-plan.md',
+        profile: 'backend',
+        completionProofs: { directory: 'docs/execution-proofs' },
+        requiredGlobs: ['docs/**/*.md'],
+        roles: { design: ['docs/plans/*-design.md'] },
+        workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+        agents: { packageManager: 'pnpm' },
+        ...extra,
+      }),
+    )
+    write(
+      root,
+      'docs/execution-plan.md',
+      [
+        '<!-- execution-role: canonical -->',
+        '# Execution Plan',
+        '',
+        '<!-- execution-register:start -->',
+        '`NOW`: `TICKET-1`',
+        '',
+        '<!-- ordered-queue -->',
+        '| Order | ID | Kind | State | Work | Source or evidence |',
+        '| ---: | --- | --- | --- | --- | --- |',
+        '| 1 | `TICKET-1` | `IMPLEMENTATION` | `NOW` | Active task. | Plan |',
+        '<!-- execution-register:end -->',
+      ].join('\n'),
+    )
+    return root
+  }
+
+  const root = makeRepo()
+  const baseStatus = readCarapaceStatus({ root })
+
+  // All target phrases parse to update-plan with taskId: null and pass with active NOW
+  for (const prompt of [
+    'update the plan',
+    'update plan',
+    'update the execution plan',
+    'update execution plan',
+    'lock in what we discussed',
+    'lock in the requirements from what we discussed',
+    'lock in from what we discussed',
+    'update the plan with what we discussed',
+    'update the plan for the checkout work',
+    'update the plan from our discussion',
+    'update the plan.',
+    '/carapace update the plan',
+  ]) {
+    assert.deepEqual(parsePromptAction(prompt, baseStatus), { kind: 'update-plan', taskId: null }, prompt)
+    const res = readCarapaceStatus({ root, prompt })
+    assert.deepEqual(res.action, { kind: 'update-plan', taskId: null }, prompt)
+    assert.equal(res.preflight.hasConflict, false, `${prompt} must be exempt from active-now-task`)
+  }
+
+  // Over-broad phrase guard and preserved routes
+  for (const [prompt, expectedKind] of [
+    ['update the plan viewer CSS', 'prompt'],
+    ['update the plan parser', 'prompt'],
+    ['plan TICKET-1', 'plan'],
+    ['lock in the requirements for TICKET-1', 'plan'],
+    ['execute TICKET-1', 'execute'],
+    ['verify TICKET-1', 'verify'],
+    ['verify', 'verify-repo'],
+    ['run TICKET-1', 'run'],
+    ['audit backend', 'audit'],
+    ['decide api', 'decide'],
+    ['help', 'help'],
+    ['show flow checkout', 'journey'],
+    ['unslop README.md', 'unslop'],
+    ['sharpen my idea', 'sharpen'],
+    ['challenge this', 'challenge'],
+    ['pause safely', 'pause'],
+    ['clean up worktrees', 'cleanup'],
+  ]) {
+    assert.equal(parsePromptAction(prompt, baseStatus).kind, expectedKind, `prompt "${prompt}"`)
+  }
+
+  // Non-matching prompt still hits active-now-task
+  const viewerCss = readCarapaceStatus({ root, prompt: 'update the plan viewer CSS' })
+  assert.equal(viewerCss.preflight.hasConflict, true)
+  assert.ok(viewerCss.preflight.conflicts.some((c) => c.kind === 'active-now-task'))
+
+  // Exempt from undecided-audit-findings (even when prompt mentions audit/fixes)
+  write(
+    root,
+    'docs/audit/non-ui/api/config.json',
+    JSON.stringify({
+      format: 'app-slop-audit records 1',
+      standards: {
+        designAuthority: 'docs/design-authority.md',
+        high: 'High',
+        medium: 'Medium',
+        low: 'Low',
+      },
+      areas: [{ letter: 'A', name: 'API', covers: 'API routes and guards' }],
+    }),
+  )
+  write(
+    root,
+    'docs/audit/non-ui/api/v1.json',
+    JSON.stringify({
+      date: '2026-12-19',
+      commit: '1111111',
+      scope: 'API',
+      report: 'docs/audit/non-ui/api/reports/v1/review.html',
+      raised: [
+        {
+          id: 'A1',
+          title: 'Open finding',
+          kind: 'defect',
+          severity: 'high',
+          where: 'api',
+          problem: 'Open defect',
+          proposal: 'Fix it',
+        },
+      ],
+    }),
+  )
+  const withUndecided = readCarapaceStatus({ root, prompt: 'update the plan with the audit fixes' })
+  assert.equal(withUndecided.stage, 'decide')
+  assert.deepEqual(withUndecided.action, { kind: 'update-plan', taskId: null })
+  assert.equal(withUndecided.preflight.conflicts.some((c) => c.kind === 'undecided-audit-findings'), false)
+  assert.equal(withUndecided.preflight.conflicts.some((c) => c.kind === 'active-now-task'), false)
+  const mutatingWithUndecided = readCarapaceStatus({ root, prompt: 'fix login timeout' })
+  assert.equal(mutatingWithUndecided.preflight.conflicts.some((c) => c.kind === 'undecided-audit-findings'), true)
+
+  // Still blocked by lifecycle-migration-needed
+  const legacyRoot = makeRepo({ agents: { packageManager: 'pnpm', tiers: { medium: { effort: 'medium' } } } })
+  const migConflict = readCarapaceStatus({ root: legacyRoot, prompt: 'update the plan' })
+  assert.deepEqual(migConflict.action, { kind: 'update-plan', taskId: null })
+  assert.equal(migConflict.preflight.hasConflict, true)
+  assert.ok(migConflict.preflight.conflicts.some((c) => c.kind === 'lifecycle-migration-needed'))
+
+  // Still blocked by uninitialized-git-subdirectory
+  const subConflict = evaluatePromptConflicts(
+    {
+      ...baseStatus,
+      action: { kind: 'update-plan', taskId: null },
+      gitState: { outerGitRoot: '/tmp/parent-repo', worktrees: [] },
+    },
+    'update the plan',
+  )
+  assert.equal(subConflict.hasConflict, true)
+  assert.ok(subConflict.conflicts.some((c) => c.kind === 'uninitialized-git-subdirectory'))
+
+  // Still blocked by legacy-canonical-path, unmigrated-queue, uncommitted-capability-change, and interrupted-step
+  for (const [label, statusPatch, expectedKind] of [
+    ['legacy-canonical-path', { legacyCanonical: 'PLAN.md' }, 'legacy-canonical-path'],
+    ['unmigrated-queue', { unmigratedNow: 'STALE-1' }, 'unmigrated-queue'],
+    [
+      'uncommitted-capability-change',
+      {
+        capabilities: {
+          ...baseStatus.capabilities,
+          uncommittedChange: { changed: true, configPath: '.execution-plan-integrity.json', changedFields: ['profile'] },
+        },
+      },
+      'uncommitted-capability-change',
+    ],
+    [
+      'interrupted-step',
+      { interruptedSteps: [{ id: 'TICKET-1', state: 'NOW', files: ['docs/execution-proofs/TICKET-1.json'] }] },
+      'interrupted-step',
+    ],
+  ]) {
+    const res = evaluatePromptConflicts(
+      { ...baseStatus, ...statusPatch, action: { kind: 'update-plan', taskId: null } },
+      'update the plan',
+    )
+    assert.equal(res.hasConflict, true, `${label} must remain active for update-plan`)
+    assert.ok(res.conflicts.some((c) => c.kind === expectedKind), `${label} expected ${expectedKind}`)
+  }
+})

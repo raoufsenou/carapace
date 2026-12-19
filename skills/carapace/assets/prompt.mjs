@@ -502,6 +502,8 @@ const DEV_SERVER_KEYWORDS_RE =
   /(?<![A-Za-z0-9_-])(?:dev server|serve|browser|capture|screenshot|rendered app)(?![A-Za-z0-9_-])/i
 const JOURNEY_ACTION_RE =
   /^(?:(?:ui[\s-]+)?journey|user[\s-]+flow|(?:show|map|review)\s+(?:me\s+)?(?:the\s+)?(?:(?:ui|user)\s+)?flow|show\s+(?:me\s+)?what\s+(?:you|was|we)\s+built)\b/i
+const UPDATE_PLAN_ACTION_RE =
+  /^(?:update\s+(?:the\s+)?(?:execution\s+)?plan|lock\s+in\s+(?:the\s+)?(?:requirements\s+)?(?:from\s+)?what\s+we\s+discussed)(?:\s*[.!:]|\s*$|\s+(?:with|for|from)\b)/i
 
 function hasRunnableNow(value) {
   return typeof value === 'string' && value.length > 0 && !RESERVED_TASK_IDS.has(value.toUpperCase())
@@ -602,6 +604,9 @@ export function parsePromptAction(rawPrompt, status = {}) {
   }
   if (/^(?:challenge|interrogate|blast[\s-]+radius|what\s+could\s+this\s+break)\b/i.test(cleanCommand)) {
     return { kind: 'challenge', taskId: matchedId }
+  }
+  if (UPDATE_PLAN_ACTION_RE.test(cleanCommand)) {
+    return { kind: 'update-plan', taskId: null }
   }
   if (/^(?:plan|lock\b.*\brequirements?)\b/i.test(cleanCommand)) {
     return { kind: 'plan', taskId: matchedId }
@@ -1048,6 +1053,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
       /\bproceed\s+without\s+(?:recording\s+)?verdicts?\b/i,
     )
     const asksApplyOrNewAudit =
+      action.kind !== 'update-plan' &&
       /\b(?:run|apply|fix|implement|build|execute|audit)\b/i.test(cleanCommand) &&
       !/\b(?:decide|verdicts?)\b/i.test(cleanCommand)
     if (asksApplyOrNewAudit && !bypassVerdicts) {
@@ -1381,6 +1387,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   const isLifecycleCommand =
     action.kind === 'cleanup' ||
     action.kind === 'pause' ||
+    action.kind === 'update-plan' ||
     /^(?:run|execute|setup|init|initialize|migrate|audit|re-?audit|reconcile|decide|verdicts?|verify|check|status|advise|next|prompt|plan|report|yolo|lock|requirements|preempt|promote|proceed\s+without|apply\s+accepted\s+findings)\b/i.test(
       cleanCommand,
     )

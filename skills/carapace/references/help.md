@@ -23,6 +23,7 @@ Read `initialized`, `now`, `stage`, `ticketPlan`, `auditState`, `interruptedStep
 | Onboard repo or fix lifecycle migration | `/carapace setup` or `/carapace migrate` | `references/setup.md` |
 | Deepen a vague request or learn domain terms before planning | `/carapace sharpen <idea>` or `/carapace reframe <idea>` | `references/sharpen.md` |
 | Plan, revise, or approve a ticket | `/carapace plan <ID>` | `references/plan.md`, `references/craft-playbooks.md` |
+| Capture a multi-turn discussion into plan docs and queued tickets | `/carapace update the plan` or `/carapace lock in what we discussed` | `references/plan.md` |
 | Implement an approved ticket | `/carapace execute <ID>` | `references/execute.md`, `references/craft-playbooks.md`, `references/principles.md` |
 | Independently verify and close an executed ticket | `/carapace verify <ID>` | `references/verify.md` |
 | Run repo-wide plan/proof integrity check | `/carapace verify` | `status.mjs --check` |

@@ -72,7 +72,7 @@ When `$ARGUMENTS` contains any instruction (natural language or an action such a
    - **Inline (`gate.inline`)**: **on (`true`) by default**. Turn delegation on via `--delegate` or `workflow.inline: false`; force inline over a configured `false` via `--inline`. Last flag wins.
 2. Check `action`, `ticketPlan`, `gate`, and `preflight` in the output of `status.mjs --root <repo> --json --prompt "<$ARGUMENTS>"`.
    - **Read-only actions (`help`, `sharpen` / `reframe`, standalone `challenge` / `blast radius`, bare `verify`, and capability-gated `journey`)** mutate no product files and proceed without mutating preflight blocks.
-   - **Plain-English triggers**: `help [question]` -> `references/help.md`; `sharpen` / `reframe <idea>` -> `references/sharpen.md`; `journey` / `show flow` / `show what you built` -> `references/journey.md`; `unslop` / `clean prose <target>` -> `references/technical-writing.md`; `challenge` / `blast radius` / `what could this break` -> `references/verify.md`; `pause` / `pause safely` -> uncommitted checkpoint in `references/execute.md`; `clean up worktrees` -> human-gated cleanup in `references/run.md`.
+   - **Plain-English triggers**: `help [question]` -> `references/help.md`; `update the plan` / `lock in what we discussed` -> `references/plan.md`; `sharpen` / `reframe <idea>` -> `references/sharpen.md`; `journey` / `show flow` / `show what you built` -> `references/journey.md`; `unslop` / `clean prose <target>` -> `references/technical-writing.md`; `challenge` / `blast radius` / `what could this break` -> `references/verify.md`; `pause` / `pause safely` -> uncommitted checkpoint in `references/execute.md`; `clean up worktrees` -> human-gated cleanup in `references/run.md`.
 3. **If `preflight.hasConflict` is `true`** (unless the user's prompt explicitly chose one of the conflict resolution options, such as `preempt` or `proceed without`):
    - **Stop before mutating any file.**
    - State the exact conflict from `preflight.conflicts` (including `lifecycle-migration-needed`, phase-gate conflicts `execute-phase-not-approved`, `verify-phase-not-executed`, `unresolved-discoveries`, `requirements-not-locked`, interrupted steps, active batch worktrees, unreconciled/undecided audits, or an existing `NOW` task).
@@ -115,7 +115,7 @@ The root playbook, its invariants, entry dispatch, and OpenCode rules always app
 - `setup` / `migrate` (including optional project-local verification harness bootstrap) -> `references/setup.md`
 - `audit` (including reconcile and report steps) -> `references/audit.md`
 - `decide` -> `references/decide.md`
-- `plan <ID>` (decisions with `(Recommended)` + reason, `architect` sketch, `why` history, candor, craft selection, revisions) -> `references/plan.md`
+- `plan <ID>` (decisions with `(Recommended)` + reason, `architect` sketch, `why` history, candor, craft selection, revisions, `update the plan`) -> `references/plan.md`
 - `execute <ID>` (craft playbooks, spike-first `prototype`, `Attack the Premise`, deviations, uncommitted pause/pickup) -> `references/execute.md`
 - `verify <ID>` (proof-only `interrogate`, 5-rung `blast-radius`, `benchmark-checklist`, `patch-id`, `Discoveries` gate, closure proof; bare `verify` stays repo-wide check) -> `references/verify.md`
 - `run <ID>` (chained `plan -> execute -> verify`, parallel batch, safe worktree cleanup) -> `references/run.md`

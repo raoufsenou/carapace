@@ -95,3 +95,13 @@ Running `/carapace plan <ID>` on a ticket that already has a plan creates the ne
 ### 5. Generated plans for audit fix steps
 
 For an `app-slop-audit` fix step whose findings are already `accepted` in `vN-verdicts.json`, generate the plan directly from the accepted findings and their `doneWhen` conditions, set `Phase: approved` and `Approval: verdict (YYYY-MM-DD)` (with `Locked YYYY-MM-DD`), and proceed straight to `execute` without asking for a second approval.
+
+## Mode: Update Plan (`/carapace update the plan`)
+
+Use when turning a multi-turn discussion into plan documents and canonical register rows (also triggered by `update plan`, `update the execution plan`, and `lock in what we discussed`).
+
+1. **Plan-only boundary**: edit only `docs/execution-plan.md`, `docs/plans/<ID>-design.md`, and `.execution-plan-integrity.json` (only if `roles.design` is missing). Never edit product code, tests, or `DONE` rows/proofs, and never execute or verify tickets during `update-plan`.
+2. **Grounded extraction (no placeholders, no dropped items)**: re-read referenced files and symbols on disk before writing `REQ-*` IDs, `{ path, anchor }` sources, `Expected files`, and falsifiable `Verification plan` checks. Include a 1:1 coverage check in the reply mapping every discussed item to its ticket and `REQ-*` ID (or an explicit `Non-goal` or `DEFERRED` trigger).
+3. **No silent approval**: if a discussed item still has an unsettled choice, stop and ask or write that ticket as `Phase: planned` (`Approval: pending`). Set `Phase: approved`, `Approval: maintainer (YYYY-MM-DD)`, and `Locked YYYY-MM-DD` only for items explicitly confirmed in the conversation (or under `gate.yolo === true` with `[approved by yolo]` attribution).
+4. **Register safety**: append new rows as `QUEUED` when `NOW` is active (never displace an active `NOW` row); promote the first new row to `NOW` only when `NOW` is `IDLE` or `NONE`. Preserve the fixed canonical skeleton (one `# Execution Plan`, optional `## Decisions in Force`, bounded register, no `OPEN`).
+5. **Post-write verification**: run `check-execution-plan.mjs --root <repo>` and `status.mjs --root <repo> --check`, and report exact tickets/REQs added, anything deferred or pending, and the checker output.
