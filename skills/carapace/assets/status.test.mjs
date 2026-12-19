@@ -615,8 +615,9 @@ test('capability profiles gate project-type engines and preflight requests', () 
   assert.equal(docs.preflight.conflicts[0].kind, 'capability-disabled')
   assert.match(docs.preflight.conflicts[0].message, /capabilities\.uiAudit/)
   assert.equal(docs.preflight.conflicts[0].options[0].recommended, true)
-  // A bare audit has no scope yet, so the menu stays actionable; the scoped request is gated above.
-  assert.equal(docs.options.find((option) => option.id === 'audit')?.disabled, undefined)
+  // Scoped audit menu options are gated by their matching capability (REQ-PM-1).
+  assert.equal(docs.options.find((option) => option.id === 'audit')?.disabled, true)
+  assert.equal(docs.options.find((option) => option.id === 'audit')?.reason, 'capabilities.nonUiAudit is disabled')
   assert.equal(docs.nextPrompt, '/carapace plan P1.1')
 
   // Explicit capabilities override the profile; drift is reported, not silently fixed.
@@ -4239,5 +4240,217 @@ test('OC-PLAN-UPDATE-WORKFLOW: update-plan routing, targeted exemptions, retaine
     )
     assert.equal(res.hasConflict, true, `${label} must remain active for update-plan`)
     assert.ok(res.conflicts.some((c) => c.kind === expectedKind), `${label} expected ${expectedKind}`)
+  }
+})
+
+test('OC-PREFLIGHT-AND-MENU-FIXES: capability-gated audit menu options, task-already-done guard, action.kind-anchored regexes, and fail-closed --check (REQ-PM-1..REQ-PM-5)', () => {
+  const makeConfig = (profile, extra = {}) =>
+    JSON.stringify({
+      schema: 2,
+      canonical: 'docs/execution-plan.md',
+      profile,
+      completionProofs: { directory: 'docs/execution-proofs' },
+      requiredGlobs: ['docs/**/*.md'],
+      roles: { design: ['docs/plans/*-design.md'] },
+      workflow: { yolo: false, inline: true, maxVerifyRetries: 1, maxRethinks: 1 },
+      agents: { packageManager: 'pnpm' },
+      ...extra,
+    })
+
+  // REQ-PM-1: docs-only & backend + nonUiAudit: false disable audit options on both missing-canonical and initialized repos
+  for (const [label, profile, extra] of [
+    ['docs-only', 'docs-only', {}],
+    [
+      'backend-nonUiAudit-false',
+      'backend',
+      { capabilities: { nonUiAudit: false } },
+    ],
+  ]) {
+    const missingCanonical = tempRepo()
+    write(missingCanonical, '.execution-plan-integrity.json', makeConfig(profile, extra))
+    const mcStatus = readCarapaceStatus({ root: missingCanonical })
+    const mcAudit = mcStatus.options.find((opt) => opt.id === 'audit')
+    assert.ok(mcAudit, `${label} missing-canonical should include audit option`)
+    assert.equal(mcAudit.disabled, true, `${label} missing-canonical audit option must be disabled`)
+    assert.equal(mcAudit.reason, 'capabilities.nonUiAudit is disabled')
+    assert.equal(mcAudit.command, '/carapace audit backend, data, and code')
+
+    const initRepo = tempRepo()
+    write(initRepo, '.execution-plan-integrity.json', makeConfig(profile, extra))
+    write(
+      initRepo,
+      'docs/execution-plan.md',
+      [
+        '<!-- execution-role: canonical -->',
+        '# Execution Plan',
+        '',
+        '<!-- execution-register:start -->',
+        '`NOW`: `T-2`',
+        '',
+        '<!-- ordered-queue -->',
+        '| Order | ID | Kind | State | Work | Source or evidence |',
+        '| ---: | --- | --- | --- | --- | --- |',
+        '| 1 | `T-1` | `IMPLEMENTATION` | `DONE` | Closed item. | Completed 2026-12-01 |',
+        '| 2 | `T-2` | `IMPLEMENTATION` | `NOW` | Active item. | Plan |',
+        '<!-- execution-register:end -->',
+      ].join('\n'),
+    )
+    const initStatus = readCarapaceStatus({ root: initRepo })
+    const initAudit = initStatus.options.find((opt) => opt.id === 'audit')
+    assert.ok(initAudit, `${label} initialized should include audit option`)
+    assert.equal(initAudit.disabled, true, `${label} initialized audit option must be disabled`)
+    assert.equal(initAudit.reason, 'capabilities.nonUiAudit is disabled')
+    assert.equal(initAudit.command, '/carapace audit backend, data, and code')
+  }
+
+  // Also verify all decide-stage audit options use scoped commands
+  const decideRepo = tempRepo()
+  write(decideRepo, '.execution-plan-integrity.json', makeConfig('backend', { capabilities: { nonUiAudit: false } }))
+  write(
+    decideRepo,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '# Execution Plan',
+      '',
+      '<!-- execution-register:start -->',
+      '`NOW`: `IDLE`',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  write(
+    decideRepo,
+    'docs/audit/non-ui/api/config.json',
+    JSON.stringify({
+      format: 'app-slop-audit records 1',
+      standards: {
+        designAuthority: 'docs/design-authority.md',
+        high: 'High',
+        medium: 'Medium',
+        low: 'Low',
+      },
+      areas: [{ letter: 'A', name: 'API', covers: 'API routes and guards' }],
+    }),
+  )
+  write(
+    decideRepo,
+    'docs/audit/non-ui/api/v1.json',
+    JSON.stringify({
+      date: '2026-12-19',
+      commit: '1111111',
+      scope: 'API',
+      report: 'docs/audit/non-ui/api/reports/v1/review.html',
+      raised: [
+        {
+          id: 'A1',
+          title: 'Open finding',
+          kind: 'defect',
+          severity: 'high',
+          where: 'api',
+          problem: 'Open defect',
+          proposal: 'Fix it',
+        },
+      ],
+    }),
+  )
+  const decideStatus = readCarapaceStatus({ root: decideRepo })
+  assert.equal(decideStatus.stage, 'decide')
+  const decideAudit = decideStatus.options.find((opt) => opt.id === 'audit')
+  assert.equal(decideAudit.disabled, true)
+  assert.equal(decideAudit.reason, 'capabilities.nonUiAudit is disabled')
+
+  // REQ-PM-2: task-already-done guard for plan/run/execute/verify on DONE ticket T-1
+  const doneRepo = tempRepo()
+  write(doneRepo, '.execution-plan-integrity.json', makeConfig('backend'))
+  write(
+    doneRepo,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '# Execution Plan',
+      '',
+      '<!-- execution-register:start -->',
+      '`NOW`: `T-2`',
+      '',
+      '<!-- ordered-queue -->',
+      '| Order | ID | Kind | State | Work | Source or evidence |',
+      '| ---: | --- | --- | --- | --- | --- |',
+      '| 1 | `T-1` | `IMPLEMENTATION` | `DONE` | Closed item. | Completed 2026-12-01 |',
+      '| 2 | `T-2` | `IMPLEMENTATION` | `NOW` | Active item. | Plan |',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  for (const prompt of ['plan T-1', 'run T-1', 'execute T-1', 'verify T-1']) {
+    const res = readCarapaceStatus({ root: doneRepo, prompt })
+    assert.equal(res.preflight.hasConflict, true, `${prompt} must conflict on DONE T-1`)
+    const conflict = res.preflight.conflicts.find((c) => c.kind === 'task-already-done')
+    assert.ok(conflict, `${prompt} must report task-already-done`)
+    assert.equal(res.preflight.conflicts.length, 1, `${prompt} must not emit contradictory lifecycle conflicts`)
+    assert.equal(conflict.options[0].command, '/carapace plan')
+    assert.equal(conflict.options[1].command, '/carapace verify')
+    assert.equal(conflict.options.some((o) => /\bT-1\b/.test(o.command)), false, `${prompt} must never recommend reopening T-1`)
+  }
+  const refPrompt = readCarapaceStatus({ root: doneRepo, prompt: 'add a follow-up referencing T-1' })
+  assert.equal(refPrompt.action.kind, 'prompt')
+  assert.equal(refPrompt.preflight.conflicts.some((c) => c.kind === 'task-already-done'), false)
+  const bareVerify = readCarapaceStatus({ root: doneRepo, prompt: 'verify' })
+  assert.equal(bareVerify.action.kind, 'verify-repo')
+  assert.equal(bareVerify.preflight.hasConflict, false)
+
+  // REQ-PM-3: action.kind-anchored regexes avoid false positives
+  const idleRepo = tempRepo()
+  write(idleRepo, '.execution-plan-integrity.json', makeConfig('backend'))
+  write(
+    idleRepo,
+    'docs/execution-plan.md',
+    [
+      '<!-- execution-role: canonical -->',
+      '# Execution Plan',
+      '',
+      '<!-- execution-register:start -->',
+      '`NOW`: `IDLE`',
+      '<!-- execution-register:end -->',
+    ].join('\n'),
+  )
+  const decideUiPrompt = readCarapaceStatus({ root: idleRepo, prompt: 'add UI to decide refund eligibility' })
+  assert.equal(decideUiPrompt.action.kind, 'prompt')
+  assert.equal(decideUiPrompt.preflight.hasConflict, false, 'should not trigger no-undecided-findings')
+
+  const planFixWithUndecided = readCarapaceStatus({ root: decideRepo, prompt: 'plan a step to fix login' })
+  assert.equal(planFixWithUndecided.action.kind, 'plan')
+  assert.equal(
+    planFixWithUndecided.preflight.conflicts.some((c) => c.kind === 'undecided-audit-findings'),
+    false,
+    'plan prompt mentioning fix must not be blocked by undecided-audit-findings',
+  )
+  const mutatingFixWithUndecided = readCarapaceStatus({ root: decideRepo, prompt: 'fix login timeout' })
+  assert.equal(
+    mutatingFixWithUndecided.preflight.conflicts.some((c) => c.kind === 'undecided-audit-findings'),
+    true,
+    'mutating prompt must remain blocked by undecided-audit-findings',
+  )
+
+  // REQ-PM-4: status.mjs --check fails closed on empty/uninitialized dir and missing canonical; bare status.mjs exits 0
+  const emptyDir = tempRepo()
+  const missingCanonicalDir = tempRepo()
+  write(missingCanonicalDir, '.execution-plan-integrity.json', makeConfig('backend'))
+
+  for (const [label, dir, expectedPattern] of [
+    ['empty-dir', emptyDir, /\.execution-plan-integrity\.json/],
+    ['missing-canonical', missingCanonicalDir, /docs\/execution-plan\.md/],
+  ]) {
+    const bare = spawnSync(process.execPath, [CLI, '--root', dir], { encoding: 'utf8' })
+    assert.equal(bare.status, 0, `${label} bare status.mjs must exit 0`)
+
+    const textCheck = spawnSync(process.execPath, [CLI, '--root', dir, '--check'], { encoding: 'utf8' })
+    assert.equal(textCheck.status, 1, `${label} text --check must exit 1`)
+    assert.match(textCheck.stderr, expectedPattern)
+
+    const jsonCheck = spawnSync(process.execPath, [CLI, '--root', dir, '--json', '--check'], { encoding: 'utf8' })
+    assert.equal(jsonCheck.status, 1, `${label} --json --check must exit 1`)
+    const payload = JSON.parse(jsonCheck.stdout)
+    assert.equal(payload.ok, false)
+    assert.ok(Array.isArray(payload.checkFindings) && payload.checkFindings.length > 0)
+    assert.match(payload.checkFindings.join(' '), expectedPattern)
   }
 })

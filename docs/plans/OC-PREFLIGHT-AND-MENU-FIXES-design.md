@@ -1,7 +1,7 @@
 <!-- execution-role: design -->
 # Fix Capability Menu Gating, DONE-Task Guard, Preflight Regexes, and `--check` Exit Code
 
-Phase: approved
+Phase: verified
 Revision: 1
 Approval: maintainer (2026-12-19)
 Locked 2026-12-19
@@ -90,4 +90,5 @@ Confirm `node scripts/verify.mjs` exits `0`. Source: `{ path: "docs/plans/OC-PRE
 
 ## Discoveries
 
-None yet.
+- **deviation (2026-12-19, recorded)**: Updated the stale assertion in `skills/carapace/assets/status.test.mjs` (line 619) that expected the `docs-only` audit menu option to stay enabled, because `REQ-PM-1` replaces bare `/carapace audit` with the scoped command so it is now disabled (`capabilities.nonUiAudit is disabled`). Also corrected the `v1-findings.json` fixture in the `OC-PLAN-UPDATE-WORKFLOW` test to canonical `config.json` + `v1.json` with `stage === 'decide'` and a mutating-prompt control.
+- **follow-up (2026-12-19, recorded)**: Unrelated `skills/app-slop-audit/assets/fanout/fanout.test.mjs:226` has a 600ms orphan-wait timing race under high parallel load (passed 14/14 standalone and in the final 357/357 `node scripts/verify.mjs` run).

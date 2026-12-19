@@ -27,11 +27,11 @@ function main() {
     if (plan.json) {
       const payload = { ...status, rows: compactRowsForJson(status.rows) }
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)
-      return plan.check && status.ok === false ? 1 : 0
+      return plan.check && (status.ok === false || status.checkFindings?.length > 0) ? 1 : 0
     }
     process.stdout.write(`${formatCarapaceStatus(status)}\n`)
-    if (plan.check && status.checkFindings?.length > 0) {
-      for (const finding of status.checkFindings) {
+    if (plan.check && (status.ok === false || status.checkFindings?.length > 0)) {
+      for (const finding of status.checkFindings ?? []) {
         process.stderr.write(`- ${finding}\n`)
       }
       return 1

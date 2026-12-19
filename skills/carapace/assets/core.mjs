@@ -148,6 +148,27 @@ function detectLifecycleMigration({
   }
 }
 
+function applyOptionCapabilities(rawOptions, recommendedNextPrompt, capabilities) {
+  const options = rawOptions.map((option) => {
+    const key = optionCapability(option.command)
+    return key && capabilities.values[key]?.enabled === false
+      ? { ...option, disabled: true, reason: `capabilities.${key} is disabled` }
+      : { ...option }
+  })
+  let recommended = recommendedNextPrompt
+  if (options.find((option) => option.recommended)?.disabled) {
+    const firstEnabled = options.find((option) => !option.disabled)
+    for (const option of options) {
+      const isNext = option === firstEnabled
+      option.recommended = isNext
+      const baseLabel = option.label.replace(/\s+\(Recommended\)\s*$/i, '')
+      option.label = isNext ? `${baseLabel} (Recommended)` : baseLabel
+    }
+    recommended = firstEnabled?.command ?? '/carapace'
+  }
+  return { options, recommendedNextPrompt: recommended }
+}
+
 function buildGate(workflow, { yolo, inline, prompt }) {
   const flagYolo = typeof yolo === 'boolean' ? yolo : parseYoloFlag(prompt)
   const flagInline = typeof inline === 'boolean' ? inline : parseInlineFlag(prompt)
@@ -215,7 +236,12 @@ export function readCarapaceStatus({
     const { stage, options } = buildStageAndOptions(base)
     const action = parsePromptAction(prompt, base)
     const preflight = evaluatePromptConflicts({ ...base, stage, options, gate, action }, prompt)
-    return { ...base, stage, options, action, preflight, gate }
+    const result = { ...base, stage, options, action, preflight, gate }
+    if (check) {
+      result.ok = false
+      result.checkFindings = [`Missing execution-plan config: ${relConfig}`]
+    }
+    return result
   }
 
   const config = readConfigObject(root, relConfig)
@@ -254,10 +280,21 @@ export function readCarapaceStatus({
       requirements: emptyRequirements(),
       ticketPlan: emptyTicketPlan(),
     }
-    const { stage, options } = buildStageAndOptions(base)
+    const { stage, recommendedNextPrompt, options: rawOptions } = buildStageAndOptions(base)
+    const { options, recommendedNextPrompt: recommended } = applyOptionCapabilities(
+      rawOptions,
+      recommendedNextPrompt,
+      capabilities,
+    )
+    const nextPrompt = recommended ?? base.nextPrompt
     const action = parsePromptAction(prompt, base)
-    const preflight = evaluatePromptConflicts({ ...base, stage, options, gate, action }, prompt)
-    return { ...base, stage, options, action, preflight, gate }
+    const preflight = evaluatePromptConflicts({ ...base, stage, options, nextPrompt, gate, action }, prompt)
+    const result = { ...base, stage, options, nextPrompt, action, preflight, gate }
+    if (check) {
+      result.ok = false
+      result.checkFindings = [`Missing canonical execution plan: ${canonical}`]
+    }
+    return result
   }
 
   const canonicalText = readFileSync(absCanonical, 'utf8')
@@ -313,23 +350,11 @@ export function readCarapaceStatus({
     ticketPlan,
   }
   const { stage, recommendedNextPrompt, options: rawOptions } = buildStageAndOptions(base)
-  const options = rawOptions.map((option) => {
-    const key = optionCapability(option.command)
-    return key && capabilities.values[key]?.enabled === false
-      ? { ...option, disabled: true, reason: `capabilities.${key} is disabled` }
-      : { ...option }
-  })
-  let recommended = recommendedNextPrompt
-  if (options.find((option) => option.recommended)?.disabled) {
-    const firstEnabled = options.find((option) => !option.disabled)
-    for (const option of options) {
-      const isNext = option === firstEnabled
-      option.recommended = isNext
-      const baseLabel = option.label.replace(/\s+\(Recommended\)\s*$/i, '')
-      option.label = isNext ? `${baseLabel} (Recommended)` : baseLabel
-    }
-    recommended = firstEnabled?.command ?? '/carapace'
-  }
+  const { options, recommendedNextPrompt: recommended } = applyOptionCapabilities(
+    rawOptions,
+    recommendedNextPrompt,
+    capabilities,
+  )
   const nextPrompt = recommended ?? parsed.nextPrompt
   const label = legacyCanonical
     ? `${parsed.label} (migrate ${legacyCanonical} -> ${CANONICAL_PLAN_PATH})`

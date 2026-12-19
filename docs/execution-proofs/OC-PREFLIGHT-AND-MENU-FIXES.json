@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "taskId": "OC-PREFLIGHT-AND-MENU-FIXES",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-19",
+  "requirements": [
+    {
+      "id": "REQ-PM-1",
+      "statement": "Capability-gate audit menu options across all stages and early returns",
+      "source": {
+        "path": "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+        "anchor": "REQ-PM-1"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "const auditCommand = appProfile?.hasUi"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "function applyOptionCapabilities("
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PM-2",
+      "statement": "Guard explicit lifecycle actions targeting already-`DONE` tickets",
+      "source": {
+        "path": "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+        "anchor": "REQ-PM-2"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "kind: 'task-already-done'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "const isTaskAlreadyDone = Boolean(doneRow)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PM-3",
+      "statement": "Anchor overbroad conflict regexes to `action.kind` and deduplicate repeated helpers in `prompt.mjs`",
+      "source": {
+        "path": "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+        "anchor": "REQ-PM-3"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "action.kind === 'decide'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "action.kind !== 'plan'"
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "function normalizePromptInput("
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "function buildUninitializedGitSubdirConflict("
+        },
+        {
+          "path": "skills/carapace/assets/prompt.mjs",
+          "symbol": "function buildLifecycleMigrationConflict("
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PM-4",
+      "statement": "Make `status.mjs --check` fail closed when uninitialized or canonical plan is missing",
+      "source": {
+        "path": "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+        "anchor": "REQ-PM-4"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "Missing execution-plan config:"
+        },
+        {
+          "path": "skills/carapace/assets/core.mjs",
+          "symbol": "Missing canonical execution plan:"
+        },
+        {
+          "path": "skills/carapace/assets/status.mjs",
+          "symbol": "status.ok === false || status.checkFindings?.length > 0"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    },
+    {
+      "id": "REQ-PM-5",
+      "statement": "Add falsifying regression tests in `skills/carapace/assets/status.test.mjs`",
+      "source": {
+        "path": "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+        "anchor": "REQ-PM-5"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/assets/status.test.mjs",
+          "symbol": "OC-PREFLIGHT-AND-MENU-FIXES"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/assets/status.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        },
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-19"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md",
+    "skills/carapace/assets/core.mjs",
+    "skills/carapace/assets/prompt.mjs",
+    "skills/carapace/assets/status.mjs",
+    "skills/carapace/assets/status.test.mjs"
+  ],
+  "integration": [
+    {
+      "entryPoint": "readCarapaceStatus({ root }) on docs-only and missing-canonical repos",
+      "implementation": "skills/carapace/assets/core.mjs#applyOptionCapabilities",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    },
+    {
+      "entryPoint": "status.mjs --root <empty-dir> --check",
+      "implementation": "skills/carapace/assets/status.mjs#status.ok === false || status.checkFindings?.length > 0",
+      "consumer": "skills/carapace/assets/status.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "docs-only and backend+nonUiAudit:false disable scoped audit options on missing-canonical, initialized, and decide stages; plan/run/execute/verify on DONE T-1 return task-already-done with no reopen option; 'add UI to decide refund eligibility' and 'plan a step to fix login' avoid false-positive conflicts; status.mjs --check exits 1 on empty/missing-canonical repos while bare status.mjs exits 0",
+      "kind": "test",
+      "command": "node --test skills/carapace/assets/status.test.mjs",
+      "evidence": "status.test.mjs passed 30/30 including updated docs-only assertion (line 619), corrected canonical v1.json undecided-audit fixtures, and all REQ-PM-1..REQ-PM-5 cases; node scripts/verify.mjs passed 3/3 (357/357 tests)",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "prompt.mjs was not split into multiple modules.",
+    "optionCapability() was not changed to guess a scope for unscoped /carapace audit.",
+    "No agent definitions, references, live scripts/install.mjs --replace, or unauthorized git commit were touched."
+  ],
+  "closedRow": "| 30 | `OC-PREFLIGHT-AND-MENU-FIXES` | `IMPLEMENTATION` | `NOW` | Capability-gate scoped audit menu options across all stages and missing-canonical early return, add `task-already-done` preflight guard, anchor `no-undecided-findings` and `asksApplyOrNewAudit` to `action.kind` with local helper dedup in `skills/carapace/assets/prompt.mjs`, fail closed on `status.mjs --check` when uninitialized/missing canonical, and add tests in `skills/carapace/assets/status.test.mjs`. | `D-AUDIT-REMEDIATION-AND-ROSTER`; `docs/plans/OC-PREFLIGHT-AND-MENU-FIXES-design.md` (`REQ-PM-1`..`REQ-PM-5`). |",
+  "notes": [
+    "Self-verified (inline); no subagents spawned (inline).",
+    "Updated stale status.test.mjs line 619 expectation for docs-only audit option (previously undefined, now disabled per REQ-PM-1) and corrected v1-findings.json fixture in OC-PLAN-UPDATE-WORKFLOW test to canonical config.json + v1.json.",
+    "Observed intermittent 600ms timing flake in unrelated skills/app-slop-audit/assets/fanout/fanout.test.mjs:226 under high system load; passed 14/14 standalone and passed 357/357 in final node scripts/verify.mjs run."
+  ]
+}

@@ -47,6 +47,10 @@ function buildStageAndOptionsCore(status) {
     appProfile,
   } = status
 
+  const auditCommand = appProfile?.hasUi
+    ? '/carapace audit screens and UI'
+    : '/carapace audit backend, data, and code'
+
   if (!initialized || legacyCanonical || unmigratedNow) {
     const setupLabel = legacyCanonical
       ? `Migrate canonical execution register from ${legacyCanonical} to ${CANONICAL_PLAN_PATH} (Recommended)`
@@ -69,7 +73,7 @@ function buildStageAndOptionsCore(status) {
             ? 'Audit screens & UI first'
             : 'Audit backend, data & code first',
           recommended: false,
-          command: '/carapace audit',
+          command: auditCommand,
         },
       ],
     }
@@ -172,7 +176,7 @@ function buildStageAndOptionsCore(status) {
           id: 'audit',
           label: 'Run another audit',
           recommended: false,
-          command: '/carapace audit',
+          command: auditCommand,
         },
       ],
     }
@@ -224,7 +228,7 @@ function buildStageAndOptionsCore(status) {
             id: 'audit',
             label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
             recommended: false,
-            command: '/carapace audit',
+            command: auditCommand,
           },
         ],
       }
@@ -253,7 +257,7 @@ function buildStageAndOptionsCore(status) {
             id: 'audit',
             label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
             recommended: false,
-            command: '/carapace audit',
+            command: auditCommand,
           },
         ],
       }
@@ -273,7 +277,7 @@ function buildStageAndOptionsCore(status) {
             id: 'audit',
             label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
             recommended: false,
-            command: '/carapace audit',
+            command: auditCommand,
           },
         ],
       }
@@ -300,7 +304,7 @@ function buildStageAndOptionsCore(status) {
             id: 'audit',
             label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
             recommended: false,
-            command: '/carapace audit',
+            command: auditCommand,
           },
         ],
       }
@@ -326,7 +330,7 @@ function buildStageAndOptionsCore(status) {
             id: 'audit',
             label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
             recommended: false,
-            command: '/carapace audit',
+            command: auditCommand,
           },
         ],
       }
@@ -345,7 +349,7 @@ function buildStageAndOptionsCore(status) {
           id: 'audit',
           label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
           recommended: false,
-          command: '/carapace audit',
+          command: auditCommand,
         },
         {
           id: 'plan',
@@ -374,7 +378,7 @@ function buildStageAndOptionsCore(status) {
           id: 'audit',
           label: appProfile?.hasUi ? 'Audit screens & UI' : 'Audit backend, data & code',
           recommended: false,
-          command: '/carapace audit',
+          command: auditCommand,
         },
       ],
     }
@@ -494,6 +498,59 @@ function stripModeFlags(text) {
   return text.replace(ALL_MODE_FLAGS_RE, ' ').replace(/\s+/g, ' ').trim()
 }
 
+function normalizePromptInput(rawPrompt) {
+  const text = (rawPrompt ?? '').trim()
+  if (!text) return null
+  const stripped = text.replace(/^\/carapace(?::carapace)?(?:\s+|$)/i, '').trim()
+  if (!stripped) return null
+  const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
+  const cleanCommand = stripModeFlags(commandText)
+  if (!cleanCommand) return null
+  return { stripped, cleanCommand }
+}
+
+function buildUninitializedGitSubdirConflict(outerGitRoot) {
+  return {
+    kind: 'uninitialized-git-subdirectory',
+    message: `Target directory is not a git repository (.git is missing) and sits inside parent git repository ${outerGitRoot}. Running git or Carapace workflows here without initializing git first will traverse into ${outerGitRoot}.`,
+    options: [
+      {
+        id: 'init-git-first',
+        label: 'Initialize git repository and Carapace in this directory first (Recommended)',
+        recommended: true,
+        command: '/carapace setup',
+      },
+      {
+        id: 'verify-only',
+        label: 'Run read-only status check',
+        recommended: false,
+        command: '/carapace verify',
+      },
+    ],
+  }
+}
+
+function buildLifecycleMigrationConflict(message) {
+  return {
+    kind: 'lifecycle-migration-needed',
+    message,
+    options: [
+      {
+        id: 'migrate-lifecycle',
+        label: 'Migrate repository config, execution plan, and active plans to the current contract (Recommended)',
+        recommended: true,
+        command: '/carapace migrate',
+      },
+      {
+        id: 'verify-only',
+        label: 'Run read-only verification checks first',
+        recommended: false,
+        command: '/carapace verify',
+      },
+    ],
+  }
+}
+
 const AUDIT_KEYWORDS_RE = /(?<![A-Za-z0-9_-])(?:re-?)?audit(?![A-Za-z0-9_-])/i
 const UI_AUDIT_SCOPE_RE = /(?:(?<!non-)\bui\b|\b(?:screens?|layout|visual|frontend|rendered)\b)/i
 const NON_UI_AUDIT_SCOPE_RE = /\b(?:backend|data|api|cli|code|non-?ui)\b/i
@@ -573,13 +630,9 @@ function extractFirstTaskIdFromCommand(cleanCommand, status) {
 }
 
 export function parsePromptAction(rawPrompt, status = {}) {
-  const text = (rawPrompt ?? '').trim()
-  if (!text) return { kind: 'menu', taskId: null }
-  const stripped = text.replace(/^\/carapace(?::carapace)?(?:\s+|$)/i, '').trim()
-  if (!stripped) return { kind: 'menu', taskId: null }
-  const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
-  const cleanCommand = stripModeFlags(commandText)
-  if (!cleanCommand) return { kind: 'menu', taskId: null }
+  const normalized = normalizePromptInput(rawPrompt)
+  if (!normalized) return { kind: 'menu', taskId: null }
+  const { cleanCommand } = normalized
 
   const knownIdSetUpper = new Set()
   for (const row of [...(status?.rows ?? []), ...(status?.unorderedRows ?? [])]) {
@@ -643,13 +696,9 @@ export function parsePromptAction(rawPrompt, status = {}) {
 }
 
 export function evaluatePromptConflicts(status, rawPrompt) {
-  const text = (rawPrompt ?? '').trim()
-  if (!text) return { hasConflict: false, conflicts: [], warnings: [] }
-  const stripped = text.replace(/^\/carapace(?::carapace)?(?:\s+|$)/i, '').trim()
-  if (!stripped) return { hasConflict: false, conflicts: [], warnings: [] }
-  const commandText = stripped.replace(/^(?:proceed\s+with(?:out)?\b[^:]*:\s*)+/i, '').trim()
-  const cleanCommand = stripModeFlags(commandText)
-  if (!cleanCommand) return { hasConflict: false, conflicts: [], warnings: [] }
+  const normalized = normalizePromptInput(rawPrompt)
+  if (!normalized) return { hasConflict: false, conflicts: [], warnings: [] }
+  const { stripped, cleanCommand } = normalized
 
   const conflicts = []
   const warnings = []
@@ -703,24 +752,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
 
   if (action.kind === 'cleanup' || action.kind === 'unslop') {
     if (status.gitState?.outerGitRoot) {
-      conflicts.push({
-        kind: 'uninitialized-git-subdirectory',
-        message: `Target directory is not a git repository (.git is missing) and sits inside parent git repository ${status.gitState.outerGitRoot}. Running git or Carapace workflows here without initializing git first will traverse into ${status.gitState.outerGitRoot}.`,
-        options: [
-          {
-            id: 'init-git-first',
-            label: 'Initialize git repository and Carapace in this directory first (Recommended)',
-            recommended: true,
-            command: '/carapace setup',
-          },
-          {
-            id: 'verify-only',
-            label: 'Run read-only status check',
-            recommended: false,
-            command: '/carapace verify',
-          },
-        ],
-      })
+      conflicts.push(buildUninitializedGitSubdirConflict(status.gitState.outerGitRoot))
     }
     const bypassMigration = hasBypass(
       stripped,
@@ -728,24 +760,11 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     )
     if (action.kind === 'unslop' && status.lifecycleMigration?.needed && !bypassMigration) {
       const reasons = status.lifecycleMigration.reasons.join('; ')
-      conflicts.push({
-        kind: 'lifecycle-migration-needed',
-        message: `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first before editing.`,
-        options: [
-          {
-            id: 'migrate-lifecycle',
-            label: 'Migrate repository config, execution plan, and active plans to the current contract (Recommended)',
-            recommended: true,
-            command: '/carapace migrate',
-          },
-          {
-            id: 'verify-only',
-            label: 'Run read-only verification checks first',
-            recommended: false,
-            command: '/carapace verify',
-          },
-        ],
-      })
+      conflicts.push(
+        buildLifecycleMigrationConflict(
+          `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first before editing.`,
+        ),
+      )
     }
     return { hasConflict: conflicts.length > 0, conflicts, warnings: [] }
   }
@@ -843,24 +862,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   }
 
   if (status.gitState?.outerGitRoot && !isSetup) {
-    conflicts.push({
-      kind: 'uninitialized-git-subdirectory',
-      message: `Target directory is not a git repository (.git is missing) and sits inside parent git repository ${status.gitState.outerGitRoot}. Running git or Carapace workflows here without initializing git first will traverse into ${status.gitState.outerGitRoot}.`,
-      options: [
-        {
-          id: 'init-git-first',
-          label: 'Initialize git repository and Carapace in this directory first (Recommended)',
-          recommended: true,
-          command: '/carapace setup',
-        },
-        {
-          id: 'verify-only',
-          label: 'Run read-only status check',
-          recommended: false,
-          command: '/carapace verify',
-        },
-      ],
-    })
+    conflicts.push(buildUninitializedGitSubdirConflict(status.gitState.outerGitRoot))
   }
 
   if (status.legacyCanonical && !isSetup) {
@@ -915,24 +917,11 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   )
   if (status.lifecycleMigration?.needed && !isSetup && !bypassLifecycleMigration) {
     const reasons = status.lifecycleMigration.reasons.join('; ')
-    conflicts.push({
-      kind: 'lifecycle-migration-needed',
-      message: `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first so config, canonical plan structure, workflow defaults (yolo: false, inline: true), and plan phases are up to date before running tickets.`,
-      options: [
-        {
-          id: 'migrate-lifecycle',
-          label: 'Migrate repository config, execution plan, and active plans to the current contract (Recommended)',
-          recommended: true,
-          command: '/carapace migrate',
-        },
-        {
-          id: 'verify-only',
-          label: 'Run read-only verification checks first',
-          recommended: false,
-          command: '/carapace verify',
-        },
-      ],
-    })
+    conflicts.push(
+      buildLifecycleMigrationConflict(
+        `This repository has not been migrated to the current Carapace contract (${reasons}). Run /carapace migrate first so config, canonical plan structure, workflow defaults (yolo: false, inline: true), and plan phases are up to date before running tickets.`,
+      ),
+    )
   }
 
   if (status.interruptedSteps?.length > 0) {
@@ -1054,6 +1043,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     )
     const asksApplyOrNewAudit =
       action.kind !== 'update-plan' &&
+      action.kind !== 'plan' &&
       /\b(?:run|apply|fix|implement|build|execute|audit)\b/i.test(cleanCommand) &&
       !/\b(?:decide|verdicts?)\b/i.test(cleanCommand)
     if (asksApplyOrNewAudit && !bypassVerdicts) {
@@ -1077,7 +1067,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
       })
     }
   } else if (
-    /\b(?:decide|verdicts?)\b/i.test(cleanCommand) &&
+    action.kind === 'decide' &&
     !(status.auditState?.unreconciled?.length > 0)
   ) {
     const fallbackOptions =
@@ -1217,6 +1207,39 @@ export function evaluatePromptConflicts(status, rawPrompt) {
   const planTask = action.taskId ?? reqTask
   const ticketPlan = status.ticketPlan
 
+  const doneRow =
+    ['plan', 'run', 'execute', 'verify'].includes(action.kind) &&
+    typeof action.taskId === 'string' &&
+    action.taskId
+      ? (status.rows ?? []).find(
+          (row) =>
+            row?.state === 'DONE' &&
+            typeof row.id === 'string' &&
+            row.id.toUpperCase() === action.taskId.toUpperCase(),
+        ) ?? null
+      : null
+  const isTaskAlreadyDone = Boolean(doneRow)
+  if (doneRow) {
+    conflicts.push({
+      kind: 'task-already-done',
+      message: `${doneRow.id} is already DONE in ${CANONICAL_PLAN_PATH}. Never reopen a DONE ticket or rewrite its closure proof; create a new follow-up ticket instead.`,
+      options: [
+        {
+          id: 'plan-followup',
+          label: 'Create a new follow-up ticket (/carapace plan) (Recommended)',
+          recommended: true,
+          command: '/carapace plan',
+        },
+        {
+          id: 'verify-repo',
+          label: 'Run read-only repository-wide checks (/carapace verify)',
+          recommended: false,
+          command: '/carapace verify',
+        },
+      ],
+    })
+  }
+
   if (
     ticketPlan &&
     ticketPlan.decisions?.issues?.length > 0 &&
@@ -1228,7 +1251,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     })
   }
 
-  if (action.kind === 'execute' && planTask && !noActiveNowTask) {
+  if (action.kind === 'execute' && planTask && !noActiveNowTask && !isTaskAlreadyDone) {
     const phase = ticketPlan?.phase ?? null
     const canExecute =
       phase === 'approved' ||
@@ -1272,7 +1295,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     }
   }
 
-  if (action.kind === 'verify' && planTask && !noActiveNowTask) {
+  if (action.kind === 'verify' && planTask && !noActiveNowTask && !isTaskAlreadyDone) {
     const phase = ticketPlan?.phase ?? null
     if (phase !== 'executed') {
       const options =
@@ -1361,7 +1384,7 @@ export function evaluatePromptConflicts(status, rawPrompt) {
     (/^(?:run)\b/i.test(cleanCommand) ||
       (mentionsKnownTask && /(?<![A-Za-z0-9_-])(?:run)(?![A-Za-z0-9_-])/i.test(cleanCommand)) ||
       isBareTaskIdPrompt(cleanCommand, knownIdSetUpper))
-  if (reqTask && !noActiveNowTask && asksRunTask && status.requirements && status.requirements.status !== 'LOCKED') {
+  if (reqTask && !noActiveNowTask && !isTaskAlreadyDone && asksRunTask && status.requirements && status.requirements.status !== 'LOCKED') {
     const entry = {
       kind: 'requirements-not-locked',
       message: `${reqTask} has no locked requirements authority (status: ${status.requirements.status}). ${status.requirements.note ?? ''}`,
