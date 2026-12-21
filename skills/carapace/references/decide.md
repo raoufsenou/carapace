@@ -1,6 +1,6 @@
 # Decide verdicts and queue steps
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
 ## Mode 2B: Decide Verdicts & Queue Steps (`/carapace decide [app]`)
 

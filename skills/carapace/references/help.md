@@ -1,6 +1,6 @@
 # Read-only help and prompt router (`/carapace help`)
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
 ## Mode: Help (`/carapace help [question]`)
 

@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "taskId": "MH-HARNESS-NEUTRAL-DOCS",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-21",
+  "requirements": [
+    {
+      "id": "REQ-MH-7",
+      "statement": "Neutralize `agents/carapace-*.md` bodies while preserving source invariants",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md",
+        "anchor": "REQ-MH-7"
+      },
+      "evidence": [
+        {
+          "path": "agents/carapace-advisor.md",
+          "symbol": "Installed harness permissions/tool blocks prevent file edits and re-delegation."
+        },
+        {
+          "path": "agents/carapace-worker.md",
+          "symbol": "Installed harness permissions/tool blocks prevent re-delegation where supported."
+        },
+        {
+          "path": "agents/carapace-verifier.md",
+          "symbol": "deny edit tools while keeping shell inspection/test commands callable"
+        },
+        {
+          "path": "agents/carapace-challenger.md",
+          "symbol": "OpenCode `--delegate` review panel"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-8",
+      "statement": "Single Harness Spawning table and harness-neutral `SKILL.md` / `references/`",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md",
+        "anchor": "REQ-MH-8"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references/agents.md",
+          "symbol": "## Harness spawning table (`--delegate` only)"
+        },
+        {
+          "path": "skills/carapace/SKILL.md",
+          "symbol": "### Delegation mechanics (`--delegate` or `workflow.inline: false`)"
+        },
+        {
+          "path": "skills/carapace/references/verify.md",
+          "symbol": "agents.panel.challengeModels`, OpenCode-only"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-9",
+      "statement": "Update `README.md` for explicit 4-harness install",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md",
+        "anchor": "REQ-MH-9"
+      },
+      "evidence": [
+        {
+          "path": "README.md",
+          "symbol": "node scripts/install.mjs --target <opencode|claude|codex|agy|all> --scope <global|project> [options]"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test skills/carapace/references.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-10",
+      "statement": "Migrate reference and installer checkout tests, pass full verification floor",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md",
+        "anchor": "REQ-MH-10"
+      },
+      "evidence": [
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "MH-HARNESS-NEUTRAL-DOCS: neutral agent bodies, 4-harness spawning table"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "README.md",
+    "agents/carapace-advisor.md",
+    "agents/carapace-challenger.md",
+    "agents/carapace-verifier.md",
+    "agents/carapace-worker.md",
+    "docs/execution-plan.md",
+    "docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md",
+    "skills/carapace/SKILL.md",
+    "skills/carapace/references.test.mjs",
+    "skills/carapace/references/agents.md",
+    "skills/carapace/references/audit.md",
+    "skills/carapace/references/decide.md",
+    "skills/carapace/references/execute.md",
+    "skills/carapace/references/help.md",
+    "skills/carapace/references/plan.md",
+    "skills/carapace/references/run.md",
+    "skills/carapace/references/setup.md",
+    "skills/carapace/references/verify.md"
+  ],
+  "integration": [
+    {
+      "entryPoint": "skills/carapace/SKILL.md delegation dispatch",
+      "implementation": "skills/carapace/references/agents.md### Harness spawning table (`--delegate` only)",
+      "consumer": "skills/carapace/references.test.mjs"
+    },
+    {
+      "entryPoint": "scripts/install.mjs emitAgentForTarget() with neutralized repo agents",
+      "implementation": "agents/carapace-worker.md#Installed harness permissions/tool blocks prevent re-delegation where supported.",
+      "consumer": "scripts/install.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "All 4 agent bodies and all 9 reference files plus SKILL.md are harness-neutral (zero 'OpenCode subagents', 'OpenCode permissions deny', or 'OpenCode rules still apply' matches), SKILL.md stays <= 160 lines (130), references/agents.md holds one Harness Spawning table covering opencode/claude/codex/agy, agents.panel.challengeModels stays OpenCode-only, and README.md matches scripts/install.mjs --help flags/paths",
+      "kind": "test",
+      "command": "node scripts/verify.mjs",
+      "evidence": "26/26 installer+reference tests passed, rg returned clean (0 matches), SKILL.md is 130 lines, and full node scripts/verify.mjs verification floor passed",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No changes were made to execution-plan-integrity JSON Schema, check-execution-plan.mjs, or artifact.mjs checksums.",
+    "agents.panel.challengeModels remains OpenCode-only.",
+    "scripts/install.mjs emitter logic was unchanged (owned by MH-INSTALLER-AND-CLI).",
+    "No live scripts/install.mjs --replace run against real user home directories or unauthorized git commit was performed."
+  ],
+  "closedRow": "| 33 | `MH-HARNESS-NEUTRAL-DOCS` | `IMPLEMENTATION` | `NOW` | Neutralize `agents/carapace-*.md` bodies, `SKILL.md` (`<= 160` lines), and `references/` with one Harness Spawning table in `references/agents.md` (keeping `agents.panel.challengeModels` OpenCode-only), update `README.md`, migrate `skills/carapace/references.test.mjs` and checkout assertions, and pass `node scripts/verify.mjs`. | `D-MULTI-HARNESS-INSTALL`; `docs/plans/MH-HARNESS-NEUTRAL-DOCS-design.md` (`REQ-MH-7`..`REQ-MH-10`). |",
+  "notes": [
+    "Self-verified (inline) at HEAD 2ffe47a030cb219d2546113b61afe23dd1cdb956; no subagents spawned (inline).",
+    "scripts/install.test.mjs required zero changes because its checkout tests were already body-prose-neutral after MH-INSTALLER-AND-CLI."
+  ]
+}

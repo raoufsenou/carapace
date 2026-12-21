@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "taskId": "MH-HARNESS-SMOKE",
+  "taskKind": "VALIDATION",
+  "outcome": "VALIDATED",
+  "completedAt": "2026-12-21",
+  "requirements": [
+    {
+      "id": "REQ-MH-11",
+      "statement": "Verify live `agy` and `codex` custom-agent schemas and tool restrictions",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-SMOKE-design.md",
+        "anchor": "REQ-MH-11"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "mainAgent: false"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "subagent: true"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "readOnly"
+        },
+        {
+          "path": "scripts/install.test.mjs",
+          "symbol": "emitters enforce D-MODEL-INHERIT, no re-delegation, read-only edit block (keeping shell), and TOML escaping"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        },
+        {
+          "kind": "inspection",
+          "evidence": "Live agy 1.6.1 smoke caught and verified fixes for both gaps: (1) mainAgent: false + subagent: true (--agent carapace-verifier rejected as subagent-only), (2) explicit tools: allowlist (carapace-verifier declared manage_task, read_file, run_command, search_web, send_message with no invoke_subagent/edit_file/write_file and ran git status --short --branch; carapace-worker declared read_file, edit_file, write_file, run_command, search_web, send_message, manage_task with no invoke_subagent). Live codex-cli 0.171.0 passed Python tomllib TOML 1.0 check on all 4 emitted agents/*.toml and registered all 4 carapace-* agents plus all 3 skills in codex debug prompt-input with 0 invalid entries.",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-12",
+      "statement": "Smoke-test all 4 harnesses using isolated config/project dirs",
+      "source": {
+        "path": "docs/plans/MH-HARNESS-SMOKE-design.md",
+        "anchor": "REQ-MH-12"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export const TARGETS = Object.freeze({"
+        },
+        {
+          "path": "docs/plans/MH-HARNESS-SMOKE-design.md",
+          "symbol": "Live `agy 1.6.1` smoke test revealed custom subagents without an explicit `tools:` allowlist"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "inspection",
+          "evidence": "Isolated temp sandbox installs succeeded for all 4 targets in both global (env overrides) and project (--project-dir) scopes; all 7 roots resolved status.mjs --check and sibling ../execution-plan-integrity/assets/checker/check-execution-plan.mjs. Live opencode v2.6.3 loaded new .opencode/skills/carapace/SKILL.md, registered all 4 new agents, confirmed carapace-verifier edit+subagent deny, and ran status.mjs. Live codex-cli 0.171.0 exec ran status.mjs and confirmed sibling checker path (debug prompt-input registered all 4 agents + 3 skills). Live agy 1.6.1 spawned carapace-verifier and carapace-worker verifying exact tool declarations and shell execution. Claude Code 2.1.322 loaded --agent carapace-verifier and --agent carapace-worker with zero frontmatter/parse errors before hitting API Error 402 (no active subscription; live tool turn waived by maintainer 2026-12-21 and moved to outOfScope). Temp sandbox deleted; zero real user home directories modified.",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/execution-proofs/MH-HARNESS-SMOKE.json",
+    "docs/plans/MH-HARNESS-SMOKE-design.md",
+    "scripts/install.mjs",
+    "scripts/install.test.mjs"
+  ],
+  "integration": [
+    {
+      "entryPoint": "scripts/install.mjs --target agy --scope project",
+      "implementation": "scripts/install.mjs#mainAgent: false",
+      "consumer": "agy 1.6.1 invoke_subagent carapace-verifier / carapace-worker"
+    },
+    {
+      "entryPoint": "scripts/install.mjs --target codex --scope global",
+      "implementation": "scripts/install.mjs#export const TARGETS = Object.freeze({",
+      "consumer": "codex-cli 0.171.0 debug prompt-input and exec"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "Live agy 1.6.1 custom subagents reject top-level --agent selection, block invoke_subagent on all agents, block edit_file/write_file on carapace-verifier while keeping run_command callable, and expose edit_file/write_file/run_command on carapace-worker.",
+      "kind": "inspection",
+      "evidence": "Initial live agy 1.6.1 smoke failed (run_command, edit_file, write_file absent on custom subagents without explicit tools: allowlist). After adding explicit tools: allowlists plus mainAgent: false and subagent: true in scripts/install.mjs, re-smoke confirmed exact declared tool lists and live git status execution on carapace-verifier.",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "TRACKED",
+    "taskIds": [
+      "MH-INSTALLER-AND-CLI",
+      "MH-HARNESS-NEUTRAL-DOCS"
+    ]
+  },
+  "unverified": [],
+  "outOfScope": [
+    "Claude Code 2.1.322 live delegated tool-enforcement turn waived by maintainer on 2026-12-21 (API Error 402, no active Claude subscription); frontmatter loading for --agent carapace-verifier and --agent carapace-worker passed with zero parse errors.",
+    "No real user home directory (~/.config/opencode, ~/.claude, ~/.codex, ~/.gemini/config) was modified.",
+    "No unauthorized git commit was performed."
+  ],
+  "closedRow": "| 34 | `MH-HARNESS-SMOKE` | `VALIDATION` | `NOW` | Verify live `agy`/`codex` custom-agent schemas and smoke-test all 4 harnesses (`opencode`, `claude`, `codex`, `agy`) in isolated config/project dirs for skill load, sibling checker resolution, model inheritance, no re-delegation, and read-only edit blocking (keeping shell verification callable). | `D-MULTI-HARNESS-INSTALL`; `docs/plans/MH-HARNESS-SMOKE-design.md` (`REQ-MH-11`..`REQ-MH-12`). |",
+  "notes": [
+    "3/4 harnesses live-verified (opencode v2.6.3, codex-cli 0.171.0, agy 1.6.1); claude 2.1.322 frontmatter loaded cleanly and live tool turn is recorded in outOfScope (402 / no active subscription, waived by maintainer 2026-12-21).",
+    "Two real agy emitter gaps caught and fixed during smoke (mainAgent: false / subagent: true, and explicit tools: allowlist) and covered by scripts/install.test.mjs."
+  ]
+}

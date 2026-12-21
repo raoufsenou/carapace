@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "taskId": "MH-INSTALLER-AND-CLI",
+  "taskKind": "IMPLEMENTATION",
+  "outcome": "IMPLEMENTED",
+  "completedAt": "2026-12-21",
+  "supersedes": [
+    "OC-INSTALLER-TARGET",
+    "OC-COMMAND-AND-SKILL",
+    "OC-FIRST-INSTALL-CLEANUP",
+    "OC-AGENT-ROSTER-AND-DOCS"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-MH-1",
+      "statement": "Explicit `--target` and `--scope` CLI contract with zero silent defaults",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-1"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function resolveTargets(raw)"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function commandPlan(args)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-2",
+      "statement": "Proper `--help` / `-h` output and exit code `0`",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-2"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function formatHelp()"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-3",
+      "statement": "Drop-in target × scope emitters and sibling skill bundling",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-3"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export const TARGETS = Object.freeze({"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function emitAgentForTarget(targetName, agent)"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function validateOpenCodeAgent(agent) {"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-4",
+      "statement": "All-or-nothing preflight, atomic staging/rollback, copy independence, and `--dry-run`",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-4"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function install({"
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "function writeSkillFolder("
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-5",
+      "statement": "Smart grouped logging and clean exit codes",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-5"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function formatInstallReport("
+        },
+        {
+          "path": "scripts/install.mjs",
+          "symbol": "export function formatRerunCommand("
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node --test scripts/install.test.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "id": "REQ-MH-6",
+      "statement": "Comprehensive temp-dir installer test suite",
+      "source": {
+        "path": "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+        "anchor": "REQ-MH-6"
+      },
+      "evidence": [
+        {
+          "path": "scripts/install.test.mjs",
+          "symbol": "all 4 targets install cleanly in global and project scopes"
+        },
+        {
+          "path": "skills/carapace/references.test.mjs",
+          "symbol": "assert.equal(installSrc.includes('--target'), true)"
+        }
+      ],
+      "verification": [
+        {
+          "kind": "test",
+          "command": "node scripts/verify.mjs",
+          "result": "passed",
+          "checkedAt": "2026-12-21"
+        }
+      ]
+    }
+  ],
+  "implementationLedger": [
+    "docs/execution-plan.md",
+    "docs/plans/MH-INSTALLER-AND-CLI-design.md",
+    "scripts/install.mjs",
+    "scripts/install.test.mjs",
+    "skills/carapace/references.test.mjs"
+  ],
+  "integration": [
+    {
+      "entryPoint": "scripts/install.mjs main() CLI invocation",
+      "implementation": "scripts/install.mjs#export function commandPlan(args)",
+      "consumer": "scripts/install.test.mjs"
+    },
+    {
+      "entryPoint": "scripts/install.mjs install() multi-target preflight and emit",
+      "implementation": "scripts/install.mjs#export function emitAgentForTarget(targetName, agent)",
+      "consumer": "scripts/install.test.mjs"
+    }
+  ],
+  "falsification": [
+    {
+      "assertion": "scripts/install.mjs requires explicit --target and --scope (exit 2 when missing/invalid), serves --help/-h (exit 0), keeps cross-target preflight atomic before any write, creates zero files/dirs under --dry-run, keeps sibling skills bundled independently, preserves D-MODEL-INHERIT and read-only edit blocks while allowing shell verification, round-trips TOML escaping edge cases, prints compact grouped logs with --quiet support and conditional Codex hint, and rejects invalid source agents before creating any target directory",
+      "kind": "test",
+      "command": "node --test scripts/install.test.mjs",
+      "evidence": "8/8 installer tests passed, 360/360 full JS suite tests passed, execution-plan-integrity-validate passed, and CLI --dry-run with spaced --project-dir left disk untouched",
+      "result": "passed"
+    }
+  ],
+  "implementationDisposition": {
+    "status": "DELIVERED"
+  },
+  "unverified": [],
+  "outOfScope": [
+    "No external skills npm package or runtime dependency was added.",
+    "No harness config files (opencode.json(c), settings.json, config.toml) are read or edited.",
+    "Neutralizing agents/carapace-*.md bodies, SKILL.md, references/, and README.md belongs to MH-HARNESS-NEUTRAL-DOCS.",
+    "Live agy and codex custom-agent schema/tool-name smoke validation belongs to MH-HARNESS-SMOKE.",
+    "No live scripts/install.mjs --replace run against real user home directories or unauthorized git commit was performed."
+  ],
+  "closedRow": "| 32 | `MH-INSTALLER-AND-CLI` | `IMPLEMENTATION` | `NOW` | Expand `scripts/install.mjs` to explicit `--target` (`opencode`, `claude`, `codex`, `agy`, `all`) and `--scope` (`global`, `project` + `--project-dir`) with zero silent defaults, drop-in emitters, sibling skill bundling, `--help`/`-h`, `--dry-run`, `--quiet`, all-or-nothing preflight, smart grouped logs, exit codes `0`/`1`/`2`, and temp-dir tests in `scripts/install.test.mjs`. | `D-MULTI-HARNESS-INSTALL`; `docs/plans/MH-INSTALLER-AND-CLI-design.md` (`REQ-MH-1`..`REQ-MH-6`). |",
+  "notes": [
+    "Self-verified (inline) at HEAD 2ffe47a030cb219d2546113b61afe23dd1cdb956; no subagents spawned (inline).",
+    "Deviation recorded in docs/plans/MH-INSTALLER-AND-CLI-design.md: updated obsolete --target=false assertion at skills/carapace/references.test.mjs line 432 to true.",
+    "Supersedes OC-INSTALLER-TARGET, OC-COMMAND-AND-SKILL, OC-FIRST-INSTALL-CLEANUP, and OC-AGENT-ROSTER-AND-DOCS proof symbol anchors updated by the multi-harness installer rewrite and test title rename."
+  ]
+}

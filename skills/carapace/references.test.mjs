@@ -41,11 +41,10 @@ test('every workflow reference in SKILL.md resolves one level deep', () => {
   assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
 })
 
-test('SKILL.md and references are OpenCode-native: no Claude/Codex/Cursor/agy clutter, plain-text menus, and .worktree/ paths (REQ-OFC-3, REQ-OFC-4)', () => {
+test('SKILL.md and references are harness-neutral: no legacy tool clutter, plain-text menus, and .worktree/ paths (REQ-MH-8)', () => {
   for (const forbidden of ['mcp__carapace__progress', 'mcp__carapace__step', 'TodoWrite', 'update_plan', 'run_workflow', 'ToolSearch', 'Broken-present']) {
-    assert.equal(skill.includes(forbidden), false, `SKILL.md must not reference non-OpenCode tool/term: ${forbidden}`)
+    assert.equal(skill.includes(forbidden), false, `SKILL.md must not reference legacy tool/term: ${forbidden}`)
   }
-  assert.doesNotMatch(skill, /\bagy\b/i, 'SKILL.md must not reference agy')
   assert.match(skill, /plain-text numbered options/i)
   assert.match(skill, /Never invoke modal UI question prompts/i)
   assert.match(skill, /\.worktree\/<name>/)
@@ -92,7 +91,7 @@ test('capabilities.md names the published JSON Schema, all keys/profiles, drift 
   assert.match(capabilities, /no persisted sidecar state file/i)
 })
 
-test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and OpenCode worker conventions', () => {
+test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and harness-neutral worker conventions (REQ-MH-8)', () => {
   const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
   const run = readFileSync(join(here, 'references/run.md'), 'utf8')
   const audit = readFileSync(join(here, 'references/audit.md'), 'utf8')
@@ -120,7 +119,7 @@ test('agents.md, SKILL.md, run.md, and audit.md enforce D-MODEL-INHERIT and Open
     assert.match(doc, /omit.*`model`|never pass a model override/i, `${label} must preserve D-MODEL-INHERIT model ban`)
     assert.ok(doc.includes('agents.packageManager'), `${label} must reference agents.packageManager`)
     assert.ok(doc.includes('agents.extraRules'), `${label} must reference agents.extraRules`)
-    assert.match(doc, /OpenCode/i, `${label} must describe OpenCode delegation`)
+    assert.match(doc, /references\/agents\.md|Harness spawning table/i, `${label} must defer delegation mechanics to references/agents.md`)
   }
 
   assert.doesNotMatch(skill, /Always use `pnpm`/i, 'SKILL.md must not hardcode Always use `pnpm`')
@@ -426,10 +425,10 @@ test('OC-NATIVE-CLEANUP: dead Claude/Codex artifacts removed, carapace-challenge
   const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
   assert.match(readme, /carapace-challenger/)
 
-  // REQ-NC-4: install.mjs drops OPENCODE_BODY_REPLACEMENTS and --target
+  // REQ-NC-4 & REQ-MH-1: install.mjs keeps OPENCODE_BODY_REPLACEMENTS removed (now supports explicit --target/--scope per D-MULTI-HARNESS-INSTALL)
   const installSrc = readFileSync(join(repoRoot, 'scripts/install.mjs'), 'utf8')
   assert.equal(installSrc.includes('OPENCODE_BODY_REPLACEMENTS'), false)
-  assert.equal(installSrc.includes('--target'), false)
+  assert.equal(installSrc.includes('--target'), true)
 
   // REQ-NC-5 & REQ-AR-3..4: deleted requirements.md folded into plan.md; run.md forbids executor workers writing closure proofs
   assert.equal(existsSync(join(here, 'references/requirements.md')), false, 'requirements.md must be deleted (REQ-AR-4)')
@@ -667,4 +666,57 @@ test('OC-AGENT-ROSTER-AND-DOCS: 4-subagent roster, read-only verifier handoff, b
   assert.equal('packageManager' in (rootConfig.agents ?? {}), false, 'root .execution-plan-integrity.json must omit packageManager')
   assert.match(journey, /capabilities\.uiAudit.*capabilities\.devServer/)
   assert.match(journey, /capability-disabled/)
+})
+
+test('MH-HARNESS-NEUTRAL-DOCS: neutral agent bodies, 4-harness spawning table, OpenCode-only panel note, and README CLI parity (REQ-MH-7..REQ-MH-10)', () => {
+  const agents = readFileSync(join(here, 'references/agents.md'), 'utf8')
+  const verify = readFileSync(join(here, 'references/verify.md'), 'utf8')
+  const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8')
+
+  // Neutral agent bodies (no OpenCode-only inheritance/permission phrasing).
+  for (const file of ['carapace-advisor.md', 'carapace-worker.md', 'carapace-verifier.md', 'carapace-challenger.md']) {
+    const body = readFileSync(join(repoRoot, 'agents', file), 'utf8')
+    assert.doesNotMatch(body, /OpenCode subagents|OpenCode permissions deny/i, `${file} must be harness-neutral`)
+    if (file === 'carapace-challenger.md') {
+      assert.match(body, /OpenCode `--delegate` review panel/, 'challenger must keep OpenCode-only panel note')
+    }
+  }
+
+  // Single Harness Spawning table in references/agents.md covers all 4 targets.
+  assert.match(agents, /## Harness spawning table/)
+  for (const target of ['`opencode`', '`claude`', '`codex`', '`agy`']) {
+    assert.ok(agents.includes(target), `agents.md spawning table must list ${target}`)
+  }
+  assert.match(agents, /`subagent` tool/)
+  assert.match(agents, /`Agent` tool/)
+  assert.match(agents, /`invoke_subagent`/)
+  assert.match(agents, /agents\.panel\.challengeModels`, OpenCode-only/)
+  assert.match(verify, /agents\.panel\.challengeModels`, OpenCode-only/)
+
+  // Zero leftover "OpenCode rules still apply" top banners across references.
+  for (const ref of ['agents.md', 'audit.md', 'decide.md', 'execute.md', 'help.md', 'plan.md', 'run.md', 'setup.md', 'verify.md']) {
+    const content = readFileSync(join(here, 'references', ref), 'utf8')
+    assert.doesNotMatch(content, /OpenCode rules still apply/i, `references/${ref} must use harness-neutral banner`)
+  }
+
+  // README documents explicit 4-harness CLI flags, paths, Codex hint, and OpenCode-only panel note.
+  for (const expected of [
+    '--target',
+    '--scope',
+    '--project-dir',
+    '--dry-run',
+    '--quiet',
+    '--replace',
+    '--help',
+    '.opencode/',
+    '.claude/',
+    '.codex/',
+    '.agents/',
+    '~/.gemini/config/',
+    'max_depth = 1',
+    'OpenCode `--delegate` `verify`',
+  ]) {
+    assert.ok(readme.includes(expected), `README.md must document ${expected}`)
+  }
+  assert.ok(skill.split('\n').length <= 160, `SKILL.md must stay <= 160 lines (got ${skill.split('\n').length})`)
 })

@@ -17,13 +17,13 @@ Your job is to verify executed work in a fresh isolated context strictly against
 ## Non-Negotiable Rules
 
 1. **Strictly read-only**:
-   - Never create, edit, or delete repository files (OpenCode permissions deny `edit`).
+   - Never create, edit, or delete repository files (installed harness permissions/tool blocks deny edit tools while keeping shell inspection/test commands callable).
    - Never write `<completionProofs.directory>/<ID>.json`, edit `docs/execution-plan.md`, patch code, or weaken tests to force a pass.
    - Never run `git commit`, `git merge`, `git checkout`, `git reset`, `git worktree add/remove`, or any mutating repository command.
    - Use `Bash` strictly for read-only inspection (`git diff`, `git status`, `git log`, `git rev-parse`), running existing test/check suites, and executing temporary in-memory or system-tmpdir checks that prove or falsify claims against real code. Kill any process or server you start as soon as its check returns.
 2. **Model inheritance & no re-delegation (`D-MODEL-INHERIT`)**:
-   - You inherit the orchestrator's live model because OpenCode subagents inherit the parent session model. Never select or override a model.
-   - Never re-delegate or spawn another subagent (OpenCode permissions deny `subagent`).
+   - You inherit the orchestrator's live model. Never select or override a model.
+   - Never re-delegate or spawn another subagent (installed harness permissions/tool blocks deny re-delegation where supported).
 3. **Checklist (verify every item against real code and diff)**:
    - **Requirements**: verify every frozen `REQ-*` in the plan document using its planned verification method and run falsification checks.
    - **Planned files & deviations**: compare `git diff` against `## Expected files`; flag any changed file lacking a plan entry or dated `deviation` in `## Discoveries`.

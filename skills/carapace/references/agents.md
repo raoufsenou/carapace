@@ -1,8 +1,8 @@
 # Agent customization
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
-Repositories can declare their package manager, append repository-specific worker rules, and opt into a multi-model adversarial review panel without editing Carapace's installed OpenCode agent files. Model inheritance (`D-MODEL-INHERIT`) stays non-negotiable for all standard `carapace-*` agents (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false`): per-agent `model` overrides are forbidden.
+Repositories can declare their package manager, append repository-specific worker rules, and opt into an OpenCode multi-model adversarial review panel without editing Carapace's installed agent files. Model inheritance (`D-MODEL-INHERIT`) stays non-negotiable for all standard `carapace-*` agents (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false` or outside OpenCode): per-agent `model` overrides are forbidden.
 
 ## Where the config lives
 
@@ -42,16 +42,25 @@ When `"agents"` or any subfield is omitted, repositories use built-in defaults (
 
 `status.mjs --json` falls back to built-in defaults for missing or malformed `agents` entries (including `agents.panel`) so inspection never crashes, while `status.mjs --check` (`check-execution-plan.mjs`) strictly rejects unknown `agents` keys, blank `packageManager`, blank/non-string `extraRules`, unknown `agents.panel` keys, or malformed/duplicate `challengeModels` entries.
 
-## Opt-in multi-model adversarial review panel (`agents.panel.challengeModels`)
+## Harness spawning table (`--delegate` only)
 
-- **Strict scope**: `agents.panel.challengeModels` applies **only** to read-only adversarial proof-only review panels (`carapace-challenger`) during `--delegate` runs in OpenCode (see `references/verify.md`). All standard `carapace-*` agents (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false`) remain strictly bound by `D-MODEL-INHERIT` and never take per-agent `model` overrides.
-- **OpenCode spawn behavior**: When `gate.inline === false` (`--delegate` or `workflow.inline: false`) and `agents.panel.enabled === true`, spawn `carapace-challenger` (read-only: `edit` and `subagent` denied, `Bash` allowed for tests and repros) via OpenCode `subagent` with each configured `providerID/modelID` (or `providerID/modelID#variant`) reference in `agents.panel.challengeModels` strictly for those challenger seats. Duplicate or malformed entries cause `status.mjs --json` to fall back to disabled and `status.mjs --check` to reject the config.
-- **Safe fallback**: Whenever `agents.panel.enabled === false` (omitted, empty, duplicate, or malformed), `carapace-challenger` inherits the session model in `--delegate` mode (with `model` omitted), or adversarial verification runs inline when `gate.inline === true`. No default vendor or model IDs are ever hardcoded inside Carapace.
+| Harness | Target | Spawn mechanism | Model inheritance (`D-MODEL-INHERIT`) | Installed boundary |
+| --- | --- | --- | --- | --- |
+| OpenCode | `opencode` | `subagent` tool (`agent`, `description`, `prompt`; background notification) | Omit `model` so child inherits session model | V2 `permissions` deny `subagent` on all 4 and `edit` on read-only |
+| Claude Code | `claude` | `Agent` tool (plain/installed agent name, description, prompt) | `model: inherit` in agent def; omit `model` at spawn | `disallowedTools` blocks `Agent` on all 4 and edit/write tools on read-only (`Bash` stays allowed) |
+| Codex | `codex` | Subagent / delegated thread (native TOML agent under `agents/*.toml`) | Omit `model` in TOML and at spawn | Keep `[agents] max_depth = 1` in `config.toml` (manual; installer never edits `config.toml`) |
+| Antigravity (`agy`) | `agy` | `invoke_subagent` (agent name, role, prompt; background notification) | `model: inherit` in agent def; omit `model` at spawn | `disallowedTools` blocks `invoke_subagent` on all 4 and `edit_file`/`write_file` on read-only (`run_command` stays allowed) |
 
-## Orchestrator spawn and worker brief contract (OpenCode)
+## Opt-in multi-model adversarial review panel (`agents.panel.challengeModels`, OpenCode-only)
 
-1. **Preserve `D-MODEL-INHERIT`**: Always omit `model` on every standard `carapace-*` spawn (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false`) via OpenCode's `subagent` tool so the child inherits the orchestrator session's live model.
-2. **Background notification lifecycle**: OpenCode `subagent` calls run in the background and deliver `<background-result>` notifications when idle. Never poll or sleep waiting for a worker.
+- **Strict scope**: `agents.panel.challengeModels` applies **only** to read-only adversarial proof-only review panels (`carapace-challenger`) during `--delegate` runs in OpenCode (see `references/verify.md`). On `claude`, `codex`, and `agy`, `agents.panel.challengeModels` is not applied: `carapace-challenger` inherits the session model or runs inline. All standard `carapace-*` agents (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false`) remain strictly bound by `D-MODEL-INHERIT` and never take per-agent `model` overrides.
+- **OpenCode spawn behavior**: When `gate.inline === false` (`--delegate` or `workflow.inline: false`) and `agents.panel.enabled === true` in OpenCode, spawn `carapace-challenger` (read-only: `edit` and `subagent` denied, shell commands allowed for tests and repros) via OpenCode `subagent` with each configured `providerID/modelID` (or `providerID/modelID#variant`) reference in `agents.panel.challengeModels` strictly for those challenger seats. Duplicate or malformed entries cause `status.mjs --json` to fall back to disabled and `status.mjs --check` to reject the config.
+- **Safe fallback**: Whenever `agents.panel.enabled === false` (omitted, empty, duplicate, or malformed) or running on `claude`, `codex`, or `agy`, `carapace-challenger` inherits the session model in `--delegate` mode (with `model` omitted), or adversarial verification runs inline when `gate.inline === true`. No default vendor or model IDs are ever hardcoded inside Carapace.
+
+## Orchestrator spawn and worker brief contract
+
+1. **Preserve `D-MODEL-INHERIT`**: Always omit `model` on every standard `carapace-*` spawn (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false` or outside OpenCode) using the harness's tool from the Harness Spawning table above so the child inherits the orchestrator session's live model.
+2. **Background notification lifecycle**: When a harness runs subagents asynchronously (such as OpenCode or Antigravity), wait for completion notifications without polling or sleeping.
 3. **Inject repo conventions into every worker brief**:
    - When `agents.packageManager` is non-null, state it in the worker brief so the worker uses that package manager exclusively. When `agents.packageManager` is `null`, follow the repository's existing lockfile or instructions rather than assuming a hardcoded package manager.
    - When `agents.extraRules` is non-empty, include every rule verbatim in the worker brief.
@@ -59,6 +68,6 @@ When `"agents"` or any subfield is omitted, repositories use built-in defaults (
 
 ## What stays static in `agents/carapace-*.md`
 
-- All four source agent definitions (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, `carapace-challenger`) are authored natively in OpenCode V2 frontmatter: `description`, `mode: subagent`, and V2 `permissions` denying `subagent` on all 4 agents (plus `edit` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`), with no `name:`, `model:`, `tools:`, or `effort:` frontmatter fields so OpenCode inherits the parent session model natively.
-- `carapace-verifier` is strictly read-only (`edit: deny`, `subagent: deny`): it checks frozen `REQ-*`, `Expected files`/deviations, integration traces, `Result criteria`, comment keep-list, and `Discoveries` against the real `git diff`, returning `PASS` or `GAPS` with structured closure-proof evidence so the **orchestrator** writes `<completionProofs.directory>/<ID>.json` and closes the ticket atomically.
-- `scripts/install.mjs` validates these native OpenCode V2 invariants (including `edit: deny` on all 3 read-only agents) before installing without rewriting agent prose.
+- All four source agent definitions (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, `carapace-challenger`) keep canonical OpenCode V2 frontmatter (`description`, `mode: subagent`, and V2 `permissions` denying `subagent` on all 4 agents plus `edit` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`, with no `name:`, `model:`, `tools:`, or `effort:` frontmatter fields) and harness-neutral Markdown bodies.
+- `carapace-verifier` is strictly read-only (`edit: deny` / blocked edit tools, `subagent: deny` / blocked re-delegation, shell commands allowed): it checks frozen `REQ-*`, `Expected files`/deviations, integration traces, `Result criteria`, comment keep-list, and `Discoveries` against the real `git diff`, returning `PASS` or `GAPS` with structured closure-proof evidence so the **orchestrator** writes `<completionProofs.directory>/<ID>.json` and closes the ticket atomically.
+- `scripts/install.mjs` validates the canonical source invariants (including edit blocks on all 3 read-only agents) and emits native agent files for each requested target (`opencode`, `claude`, `codex`, `agy`).

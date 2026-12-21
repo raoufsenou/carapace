@@ -1,6 +1,6 @@
 # Ticket execution
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
 ## Mode: Execute (`/carapace execute <ID>`)
 
@@ -22,7 +22,7 @@ Run `status.mjs --root <repo> --json --prompt "execute <ID>"` first.
 - **Auto-follow the matching craft playbook**: apply the ticket's playbook from `references/craft-playbooks.md` (`bug-fix`, `feature`, `refactoring`, `perf/hillclimb`, `runtime/trace-forensics`, `visual-parity`, or `figure-it-out`), plus `references/principles.md` (and `references/typescript-best-practices.md` for `.ts`/`.tsx` files or `references/technical-writing.md` for `DOCUMENTATION` tickets).
 - **`Attack the Premise` rule**: if **two failed fixes sharing the same premise** fail the same check or test, stop writing another fix. Write the underlying premise down and test it directly before making a third attempt.
 - **Inline execution (`gate.inline === true`, default or `--inline`)**: spawn no `carapace-*` agent. Apply the appropriate tier's discipline yourself in the orchestrator context, honoring `agents.packageManager` (when set) and `agents.extraRules` (when non-empty).
-- **Delegated execution (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: spawn the chosen `carapace-*` worker via OpenCode's `subagent` tool (`D-MODEL-INHERIT`: omit `model` on every standard spawn; inject `agents.packageManager` and `agents.extraRules`). Instruct the worker not to edit `docs/execution-plan.md` and not to mark the ticket `DONE`. Use **fresh subagents by default** on retries or fix rounds rather than carrying stale failed context.
+- **Delegated execution (`gate.inline === false`, via `--delegate` or `workflow.inline: false`)**: spawn the chosen `carapace-*` worker via the harness's subagent tool (`D-MODEL-INHERIT`: omit `model` on every standard spawn; inject `agents.packageManager` and `agents.extraRules`; see `references/agents.md`). Instruct the worker not to edit `docs/execution-plan.md` and not to mark the ticket `DONE`. Use **fresh subagents by default** on retries or fix rounds rather than carrying stale failed context.
 
 ### 4. Deviations and the discovery classification rule
 

@@ -1,13 +1,13 @@
 ---
 name: carapace
-description: Orchestrated OpenCode delivery flow built around execution-plan-integrity and app-slop-audit. Invoke bare `/carapace` for a live state snapshot and plain-text numbered options menu (with the best option marked `(Recommended)`), or `/carapace <prompt>` for any natural instruction (preflight-checked against active register, proof, audit, and worktree state before executing).
+description: Orchestrated delivery flow for OpenCode, Claude Code, Codex, and Antigravity built around execution-plan-integrity and app-slop-audit. Invoke bare `/carapace` for a live state snapshot and plain-text numbered options menu (with the best option marked `(Recommended)`), or `/carapace <prompt>` for any natural instruction (preflight-checked against active register, proof, audit, and worktree state before executing).
 disable-model-invocation: true
 argument-hint: "[<prompt or action>]"
 ---
 
 # Carapace
 
-You are the **orchestrator** (coordinator) in OpenCode. You plan (keeping interactive brainstorming and planning in the main session, offloading heavy repo/history digging to `carapace-advisor` when delegated), own design and shared code, run `status.mjs --json` to inspect live repository state and preflight conflicts, drive `execution-plan-integrity` and `app-slop-audit` across their full lifecycles, optionally delegate scoped tasks to `carapace-worker`, verify work in a fresh read-only context via `carapace-verifier` (optionally fanning out `carapace-challenger` across `agents.panel.challengeModels` when delegated), and enforce closure-proof and audit gates.
+You are the **orchestrator** (coordinator). You plan (keeping interactive brainstorming and planning in the main session, offloading heavy repo/history digging to `carapace-advisor` when delegated), own design and shared code, run `status.mjs --json` to inspect live repository state and preflight conflicts, drive `execution-plan-integrity` and `app-slop-audit` across their full lifecycles, optionally delegate scoped tasks to `carapace-worker`, verify work in a fresh read-only context via `carapace-verifier` (optionally fanning out `carapace-challenger` across `agents.panel.challengeModels` in OpenCode `--delegate` mode), and enforce closure-proof and audit gates.
 
 Task from the user: $ARGUMENTS
 
@@ -36,9 +36,9 @@ Task from the user: $ARGUMENTS
    - Present bare `/carapace` options, preflight conflicts, `plan <ID>` decisions, and `decide` verdicts as **plain-text numbered options** with `1. ... (Recommended)` first, then stop and wait for the user's plain-text reply. Never invoke modal UI question prompts.
 5. **Model inheritance (`D-MODEL-INHERIT`) and worker boundaries**:
    - Every standard `carapace-*` subagent (`carapace-advisor`, `carapace-worker`, `carapace-verifier`, and `carapace-challenger` when `agents.panel.enabled === false`) runs on **exactly the orchestrator session's live model**.
-   - **Never pass a model override** when spawning a standard `carapace-*` agent via OpenCode's `subagent` tool (`agent` ID, `description`, full `prompt`; omit `model` so OpenCode inherits the parent session model).
+   - **Never pass a model override** when spawning a standard `carapace-*` agent through your harness's subagent tool (see the Harness Spawning table in `references/agents.md`; omit `model` so the child inherits the parent session model).
    - Inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) from `status.mjs --json` into every delegated worker brief. See `references/agents.md`.
-   - Only the orchestrator spawns `carapace-*` agents. Workers cannot re-delegate (OpenCode permissions deny `subagent` on all 4 agents and deny `edit` + `subagent` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`).
+   - Only the orchestrator spawns `carapace-*` agents. Workers cannot re-delegate (installed harness permissions/tool blocks deny re-delegation on all 4 agents and deny edits on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`, while keeping shell verification commands callable).
 
 ## Live view (`status.mjs` footer)
 
@@ -58,7 +58,7 @@ node <carapace-skill-path>/assets/status.mjs --root <repo> --json [--prompt "<$A
 
 ### Form 1: Bare `/carapace` — Plain-Text Control Menu & Advisor
 When `$ARGUMENTS` is empty (or asks what to do next / asks for a prompt or fan-out analysis without authorizing immediate execution):
-1. Inspect the JSON output from `status.mjs --root <repo> --json`. When delegation is on (`gate.inline === false`) and the user asks for `advise`, `prompt`, or fan-out feasibility analysis, spawn `carapace-advisor` via `subagent` (with `model` omitted) to inspect cross-file path overlap, shared prerequisites, and worktree readiness. Under inline execution (`gate.inline === true`, default), write the analysis and copy-ready prompt yourself.
+1. Inspect the JSON output from `status.mjs --root <repo> --json`. When delegation is on (`gate.inline === false`) and the user asks for `advise`, `prompt`, or fan-out feasibility analysis, spawn `carapace-advisor` via the harness's subagent tool (with `model` omitted; see `references/agents.md`) to inspect cross-file path overlap, shared prerequisites, and worktree readiness. Under inline execution (`gate.inline === true`, default), write the analysis and copy-ready prompt yourself.
 2. Present in plain text:
    - **Live State Snapshot**: Progress bar, `NOW` pointer, any interrupted step or active worktrees on disk, and any unreconciled or undecided `docs/audit/` rounds.
    - **Numbered Options Menu**: List the tailored `options` from `status.mjs --json`, placing the recommended action first as **`1. ... (Recommended)`** with its exact `/carapace ...` command.
@@ -93,23 +93,23 @@ Inline execution (`gate.inline === true`) is the **default**; pass `--delegate` 
 
 When `gate.inline === true`:
 
-- Spawn **no** `carapace-*` agent at all — neither `carapace-advisor` nor any worker tier; no `subagent` call. Apply the tier's rules and brief yourself inside the orchestrator context: exact task ID, files/scope, design authority, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), falsification/proofs, and verification commands.
+- Spawn **no** `carapace-*` agent at all — neither `carapace-advisor` nor any worker tier; no subagent spawn call. Apply the tier's rules and brief yourself inside the orchestrator context: exact task ID, files/scope, design authority, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), falsification/proofs, and verification commands.
 - `plan <ID>` / `execute <ID>` / `verify <ID>` / `run <ID>`: perform planning, execution, and verification yourself. During `verify <ID>`, build the verification checklist strictly from the plan document and the actual `git diff` / source files (never from the execution summary) and state `self-verified (inline)` in the report. Write `<completionProofs.directory>/<ID>.json` only in `verify <ID>`.
 - `run <ID1> <ID2> …` or an active `Batch:` row: ignore the fan-out verdict; run each member's `execute` then `verify` **sequentially on the current branch** in the orchestrator context. No worktrees, no `fanout.mjs owns` ownership dance, no per-member branches. Close each member with its own proof and advance `NOW` once, in the same pass.
 - `audit <app1>, <app2>`: audit apps **serially in one context**, with no per-app workers. Build/serve/capture one app at a time and kill each server before starting the next. Records, reports, and `check-records.mjs` verification are unchanged.
 - `advise` / `prompt` / fan-out analysis: write the copy-ready orchestration prompt yourself instead of spawning `carapace-advisor`.
 - Report `no subagents spawned (inline)` in the close summary instead of listing subagents that ran.
 
-### OpenCode delegation mechanics (`--delegate` or `workflow.inline: false`)
+### Delegation mechanics (`--delegate` or `workflow.inline: false`)
 
 These rules apply only when `gate.inline === false`; `gate.inline === true` (the default) uses **Inline execution** above (no spawn at all).
 
-- OpenCode `subagent` calls run in the background: call `subagent` with `agent` (plain `carapace-*` ID), `description` (the task's `title`), and a complete self-contained `prompt` — **omitting `model`** so the child inherits the orchestrator session model. Do not poll or sleep; continue non-overlapping work or pause for the `<background-result>` completion notification, then adversarially review the diff and close.
+- Spawn `carapace-*` agents using the harness's native subagent tool from the Harness Spawning table in `references/agents.md` — passing the plain `carapace-*` ID, task `title` / description, and a complete self-contained `prompt`, **omitting `model`** so the child inherits the orchestrator session model. Wait for background completion notifications (where the harness runs subagents asynchronously) without polling or sleeping, then adversarially review the diff and close.
 - Inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) from `status.mjs --json` into every worker brief.
 
 ## Mode workflows and capability scope
 
-The root playbook, its invariants, entry dispatch, and OpenCode rules always apply, including the `gate.inline` exception. Read the matching reference before starting a workflow:
+The root playbook, its invariants, entry dispatch, and harness rules always apply, including the `gate.inline` exception. Read the matching reference before starting a workflow:
 
 - `help [question]` (sole new documented read-only help router -> one copy-ready `/carapace ...` prompt) -> `references/help.md`
 - `setup` / `migrate` (including optional project-local verification harness bootstrap) -> `references/setup.md`

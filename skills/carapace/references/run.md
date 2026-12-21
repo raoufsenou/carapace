@@ -1,6 +1,6 @@
 # Run and batch execution
 
-> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and OpenCode rules still apply.
+> This reference is loaded from `skills/carapace/SKILL.md`. The root invariants and harness rules still apply.
 
 ## Mode 3: Run — Chained Ticket Lifecycle (`/carapace run <ID>`)
 
@@ -37,12 +37,12 @@ Use when the repository is already set up with `.execution-plan-integrity.json` 
 
 **Inline exception**: when `gate.inline === true`, skip this entire section. Spawn no subagent; the orchestrator applies the rules itself, writes its own closure proof, and reports `no subagents spawned (inline)`. All conflict checks, requirements briefs, proofs, checkers, and verification gates remain mandatory.
 
-**Model inheritance (`D-MODEL-INHERIT`) & OpenCode subagent rules — non-negotiable**:
-- Every standard `carapace-*` spawn **omits `model`** so OpenCode subagents inherit the parent session model. Never pass a model override for `carapace-advisor`, `carapace-worker`, `carapace-verifier`, or `carapace-challenger` (when `agents.panel.enabled === false`).
+**Model inheritance (`D-MODEL-INHERIT`) & subagent rules — non-negotiable**:
+- Every standard `carapace-*` spawn **omits `model`** so subagents inherit the parent session model (see the Harness Spawning table in `references/agents.md`). Never pass a model override for `carapace-advisor`, `carapace-worker`, `carapace-verifier`, or `carapace-challenger` (when `agents.panel.enabled === false` or outside OpenCode).
 - Interactive brainstorming and planning stay in the main orchestrator session; offload heavy repo/history digging to `carapace-advisor` to keep the main context clean.
 - Inject `agents.packageManager` (when set) and `agents.extraRules` (when non-empty) from `status.mjs --json` into every delegated worker brief (see `references/agents.md`).
-- Only the orchestrator spawns `carapace-*` subagents. OpenCode install permissions deny `subagent` on all 4 agents (and `edit` + `subagent` on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`).
-- OpenCode `subagent` calls run in the background: spawn with `agent` (plain `carapace-*` ID), `description` (task title), and complete `prompt`, wait for `<background-result>` notifications without polling, then review and close.
+- Only the orchestrator spawns `carapace-*` subagents. Installed harness permissions/tool blocks deny re-delegation on all 4 agents (and deny edits on read-only `carapace-advisor`, `carapace-verifier`, and `carapace-challenger`, keeping shell verification commands callable).
+- Spawn with the plain `carapace-*` agent ID, task `title` / description, and complete `prompt`; wait for completion notifications without polling where the harness runs subagents asynchronously, then review and close.
 - **Fresh subagents by default**: on retries, fix rounds, or re-verification, spawn a fresh `carapace-*` subagent with the original brief, later directives, and prior findings instead of resuming stale context.
 - Match the subagent **role** to the task:
 
@@ -84,7 +84,7 @@ When the maintainer directs running steps in parallel:
      `git worktree add -b <branch> .worktree/<slice> <commit>`
    - Install dependencies in each worktree as the project requires (honoring `agents.packageManager` from `status.mjs --json`, or the repository's existing lockfile/instructions when unset), and copy any ignored local environment files (`cp`) without reading or printing their contents.
 4. **Spawn `carapace-*` workers**:
-   - Launch one `carapace-*` worker per slice concurrently via OpenCode's `subagent` tool (`agent`, `description`, full `prompt`, **omitting `model`**). Each worker brief must state:
+   - Launch one `carapace-*` worker per slice concurrently via the harness's subagent tool (see `references/agents.md`; **omit `model`**). Each worker brief must state:
      - Its slice/app name, `.worktree/<slice>` path, `branch`, exact owned `paths`, and ordered member task IDs (`<STEP-ID>`) with their full register rows;
      - The committed audit `toolkit` path, settled audit principles, `agents.packageManager` (when set), `agents.extraRules` (when non-empty), and the shared-code paths it must not modify;
      - The serialized command queue: every command that installs, builds, tests, serves, or measures must run via:
